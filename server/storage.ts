@@ -6,6 +6,8 @@ import {
   pricingPlans, bankAccounts, payments, subscriptions,
   musicTracks, guestCheckins, shareTracking,
   userTemplates, userTemplateSections,
+  guests, loveStoryItems, mediaAssets, customDomains,
+  coupons, couponUsages, referralCodes, referralUsages, giftConfirmations,
   type User, type InsertUser, type Invitation, type InsertInvitation,
   type RsvpResponse, type InsertRsvp, type GuestMessage, type InsertGuestMessage,
   type DigitalGift, type InsertDigitalGift, type GalleryImage, type InsertGalleryImage,
@@ -21,6 +23,14 @@ import {
   type ShareTracking,
   type UserTemplate, type InsertUserTemplate,
   type UserTemplateSection, type InsertUserTemplateSection,
+  type Guest, type InsertGuest,
+  type LoveStoryItem, type InsertLoveStoryItem,
+  type MediaAsset, type InsertMediaAsset,
+  type CustomDomain,
+  type Coupon, type InsertCoupon,
+  type CouponUsage,
+  type ReferralCode,
+  type GiftConfirmation, type InsertGiftConfirmation,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -131,6 +141,12 @@ export interface IStorage {
   trackShare(invitationId: string, platform: string): Promise<void>;
   getShareStatsByInvitation(invitationId: string): Promise<{ platform: string; count: number }[]>;
 
+  // Media Assets
+  getMediaAssets(userId: string): Promise<MediaAsset[]>;
+  getMediaAssetById(id: string): Promise<MediaAsset | undefined>;
+  createMediaAsset(data: InsertMediaAsset): Promise<MediaAsset>;
+  deleteMediaAsset(id: string): Promise<MediaAsset | undefined>;
+
   // User Templates
   getUserTemplates(userId: string): Promise<UserTemplate[]>;
   getUserTemplateById(id: string): Promise<UserTemplate | undefined>;
@@ -139,9 +155,69 @@ export interface IStorage {
   deleteUserTemplate(id: string): Promise<void>;
   getTemplateSections(templateId: string): Promise<UserTemplateSection[]>;
   upsertTemplateSections(templateId: string, sections: Omit<InsertUserTemplateSection, "templateId">[]): Promise<UserTemplateSection[]>;
+  // Custom Domains
+  getCustomDomain(userId: string): Promise<CustomDomain | undefined>;
+  createCustomDomain(data: any): Promise<CustomDomain>;
+  updateCustomDomain(userId: string, data: Partial<CustomDomain>): Promise<CustomDomain | undefined>;
+  getAllCustomDomains(): Promise<(CustomDomain & { userEmail: string; userName: string })[]>;
+  updateCustomDomainStatus(id: string, status: string, adminNotes?: string): Promise<CustomDomain | undefined>;
+
+  // Coupons
+  getCoupons(): Promise<Coupon[]>;
+  getCoupon(id: string): Promise<Coupon | undefined>;
+  getCouponByCode(code: string): Promise<Coupon | undefined>;
+  createCoupon(coupon: InsertCoupon): Promise<Coupon>;
+  updateCoupon(id: string, data: Partial<Coupon>): Promise<Coupon | undefined>;
+  deleteCoupon(id: string): Promise<void>;
+
+  // Referrals
+  getAllReferralCodes(): Promise<(ReferralCode & { userEmail: string; userName: string })[]>;
 }
 
 export class DatabaseStorage implements IStorage {
+  async getCustomDomain(userId: string) {
+    const [cd] = await db.select().from(customDomains).where(eq(customDomains.userId, userId));
+    return cd;
+  }
+
+  async createCustomDomain(data: any) {
+    const [cd] = await db.insert(customDomains).values(data).returning();
+    return cd;
+  }
+
+  async updateCustomDomain(userId: string, data: Partial<CustomDomain>) {
+    const [cd] = await db.update(customDomains)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(customDomains.userId, userId))
+      .returning();
+    return cd;
+  }
+
+  async getAllCustomDomains() {
+    return db.select({
+      id: customDomains.id,
+      userId: customDomains.userId,
+      domain: customDomains.domain,
+      status: customDomains.status,
+      verificationToken: customDomains.verificationToken,
+      adminNotes: customDomains.adminNotes,
+      createdAt: customDomains.createdAt,
+      updatedAt: customDomains.updatedAt,
+      userEmail: users.email,
+      userName: users.fullName,
+    })
+      .from(customDomains)
+      .innerJoin(users, eq(customDomains.userId, users.id))
+      .orderBy(desc(customDomains.createdAt));
+  }
+
+  async updateCustomDomainStatus(id: string, status: string, adminNotes?: string) {
+    const [cd] = await db.update(customDomains)
+      .set({ status, adminNotes, updatedAt: new Date() })
+      .where(eq(customDomains.id, id))
+      .returning();
+    return cd;
+  }
   async getUser(id: string) {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
@@ -575,6 +651,286 @@ export class DatabaseStorage implements IStorage {
       .values(sections.map((s, i) => ({ ...s, templateId, sortOrder: i })))
       .returning();
     return inserted;
+  }
+
+  async duplicateUserTemplate(id: string, userId: string) {
+    const original = await this.getUserTemplateById(id);
+    if (!original) throw new Error("Template not found");
+    const sections = await this.getTemplateSections(id);
+    const [newTemplate] = await db.insert(userTemplates).values({
+      userId,
+      name: `Salinan dari ${original.name}`,
+      baseThemeId: original.baseThemeId,
+      globalSettings: original.globalSettings,
+    }).returning();
+    if (sections.length > 0) {
+      await db.insert(userTemplateSections).values(
+        sections.map(s => ({ ...s, id: undefined as any, templateId: newTemplate.id }))
+      );
+    }
+    return newTemplate;
+  }
+
+  async duplicateInvitation(id: string, userId: string) {
+    const original = await this.getInvitation(id);
+    if (!original) throw new Error("Invitation not found");
+    const baseSlug = original.slug + "-copy";
+    let slug = baseSlug;
+    let counter = 1;
+    while (await this.getInvitationBySlug(slug)) {
+      slug = `${baseSlug}-${counter++}`;
+    }
+    const { id: _id, createdAt: _c, updatedAt: _u, publishedAt: _p, openedCount: _oc, ...rest } = original;
+    const [newInv] = await db.insert(invitations).values({
+      ...rest,
+      userId,
+      slug,
+      status: "draft",
+      brideName: original.brideName,
+      groomName: original.groomName,
+    }).returning();
+    return newInv;
+  }
+
+  // ─── GUESTS ──────────────────────────────────────────────────────────────────
+  async getGuestsByInvitation(invitationId: string) {
+    return db.select().from(guests)
+      .where(eq(guests.invitationId, invitationId))
+      .orderBy(guests.name);
+  }
+
+  async getGuestByToken(token: string) {
+    const [g] = await db.select().from(guests).where(eq(guests.guestToken, token));
+    return g;
+  }
+
+  async getGuestById(id: string) {
+    const [g] = await db.select().from(guests).where(eq(guests.id, id));
+    return g;
+  }
+
+  async createGuest(data: InsertGuest) {
+    const [g] = await db.insert(guests).values(data).returning();
+    return g;
+  }
+
+  async updateGuest(id: string, data: Partial<Guest>) {
+    const [g] = await db.update(guests)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(guests.id, id))
+      .returning();
+    return g;
+  }
+
+  async deleteGuest(id: string) {
+    await db.delete(guests).where(eq(guests.id, id));
+  }
+
+  async checkInGuest(guestId: string) {
+    const [g] = await db.update(guests)
+      .set({ checkedIn: true, checkedInAt: new Date(), updatedAt: new Date() })
+      .where(eq(guests.id, guestId))
+      .returning();
+    return g;
+  }
+
+  async getGuestStats(invitationId: string) {
+    const all = await db.select().from(guests).where(eq(guests.invitationId, invitationId));
+    return {
+      total: all.length,
+      invited: all.filter(g => g.invitedStatus === "invited").length,
+      rsvpConfirmed: all.filter(g => g.rsvpStatus === "confirmed").length,
+      rsvpDeclined: all.filter(g => g.rsvpStatus === "declined").length,
+      checkedIn: all.filter(g => g.checkedIn).length,
+    };
+  }
+
+  // ─── LOVE STORY ──────────────────────────────────────────────────────────────
+  async getLoveStoryItems(invitationId: string) {
+    return db.select().from(loveStoryItems)
+      .where(eq(loveStoryItems.invitationId, invitationId))
+      .orderBy(loveStoryItems.sortOrder);
+  }
+
+  async createLoveStoryItem(data: InsertLoveStoryItem) {
+    const [item] = await db.insert(loveStoryItems).values(data).returning();
+    return item;
+  }
+
+  async updateLoveStoryItem(id: string, data: Partial<LoveStoryItem>) {
+    const [item] = await db.update(loveStoryItems).set(data).where(eq(loveStoryItems.id, id)).returning();
+    return item;
+  }
+
+  async deleteLoveStoryItem(id: string) {
+    await db.delete(loveStoryItems).where(eq(loveStoryItems.id, id));
+  }
+
+  // ─── MEDIA ASSETS ────────────────────────────────────────────────────────────
+  async getMediaAssets(userId: string) {
+    return db.select().from(mediaAssets)
+      .where(eq(mediaAssets.userId, userId))
+      .orderBy(desc(mediaAssets.createdAt));
+  }
+
+  async createMediaAsset(data: InsertMediaAsset) {
+    const [asset] = await db.insert(mediaAssets).values(data).returning();
+    return asset;
+  }
+
+  async deleteMediaAsset(id: string) {
+    const [asset] = await db.delete(mediaAssets).where(eq(mediaAssets.id, id)).returning();
+    return asset;
+  }
+
+  async getMediaAssetById(id: string) {
+    const [asset] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, id));
+    return asset;
+  }
+
+  // ─── CUSTOM DOMAINS ──────────────────────────────────────────────────────────
+  async getUserDomain(userId: string) {
+    const [d] = await db.select().from(customDomains).where(eq(customDomains.userId, userId));
+    return d;
+  }
+
+  async upsertUserDomain(userId: string, domain: string) {
+    const existing = await this.getUserDomain(userId);
+    if (existing) {
+      const [d] = await db.update(customDomains)
+        .set({ domain, status: "pending", updatedAt: new Date() })
+        .where(eq(customDomains.userId, userId))
+        .returning();
+      return d;
+    }
+    const [d] = await db.insert(customDomains).values({ userId, domain }).returning();
+    return d;
+  }
+
+  async getAllDomains() {
+    return db.select({
+      id: customDomains.id,
+      userId: customDomains.userId,
+      domain: customDomains.domain,
+      status: customDomains.status,
+      verificationToken: customDomains.verificationToken,
+      adminNotes: customDomains.adminNotes,
+      createdAt: customDomains.createdAt,
+      updatedAt: customDomains.updatedAt,
+      userEmail: users.email,
+      userName: users.username,
+    })
+      .from(customDomains)
+      .leftJoin(users, eq(customDomains.userId, users.id))
+      .orderBy(desc(customDomains.createdAt));
+  }
+
+  async updateDomainStatus(id: string, status: string, adminNotes?: string) {
+    const [d] = await db.update(customDomains)
+      .set({ status, adminNotes: adminNotes ?? undefined, updatedAt: new Date() })
+      .where(eq(customDomains.id, id))
+      .returning();
+    return d;
+  }
+
+  // ─── COUPONS ─────────────────────────────────────────────────────────────────
+  async getAllCoupons() {
+    return db.select().from(coupons).orderBy(desc(coupons.createdAt));
+  }
+
+  async getCouponByCode(code: string) {
+    const [c] = await db.select().from(coupons)
+      .where(and(eq(coupons.code, code.toUpperCase()), eq(coupons.isActive, true)));
+    return c;
+  }
+
+  async createCoupon(data: InsertCoupon) {
+    const [c] = await db.insert(coupons).values({ ...data, code: data.code.toUpperCase() }).returning();
+    return c;
+  }
+
+  async updateCoupon(id: string, data: Partial<Coupon>) {
+    const [c] = await db.update(coupons).set(data).where(eq(coupons.id, id)).returning();
+    return c;
+  }
+
+  async deleteCoupon(id: string) {
+    await db.delete(coupons).where(eq(coupons.id, id));
+  }
+
+  async applyCoupon(couponId: string, userId: string, paymentId: string, discountAmount: number) {
+    await db.update(coupons).set({ usageCount: sql`usage_count + 1` }).where(eq(coupons.id, couponId));
+    const [usage] = await db.insert(couponUsages).values({ couponId, userId, paymentId, discountAmount }).returning();
+    return usage;
+  }
+
+  // ─── REFERRALS ────────────────────────────────────────────────────────────────
+  async getReferralCode(userId: string) {
+    const [r] = await db.select().from(referralCodes).where(eq(referralCodes.userId, userId));
+    return r;
+  }
+
+  async createReferralCode(userId: string) {
+    const user = await this.getUser(userId);
+    const base = (user?.username || "user").substring(0, 8).toUpperCase();
+    const suffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const code = `${base}${suffix}`;
+    const [r] = await db.insert(referralCodes).values({ userId, code }).returning();
+    return r;
+  }
+
+  async getOrCreateReferralCode(userId: string) {
+    const existing = await this.getReferralCode(userId);
+    if (existing) return existing;
+    return this.createReferralCode(userId);
+  }
+
+  async getReferralStats(userId: string) {
+    const code = await this.getReferralCode(userId);
+    if (!code) return { code: null, totalReferrals: 0, referrals: [] };
+    const usages = await db.select({
+      id: referralUsages.id,
+      createdAt: referralUsages.createdAt,
+      userEmail: users.email,
+    })
+      .from(referralUsages)
+      .leftJoin(users, eq(referralUsages.referredUserId, users.id))
+      .where(eq(referralUsages.referralCodeId, code.id));
+    return { code: code.code, totalReferrals: code.totalReferrals, referrals: usages };
+  }
+
+  async getAllReferralCodes() {
+    return db.select({
+      id: referralCodes.id,
+      code: referralCodes.code,
+      totalReferrals: referralCodes.totalReferrals,
+      createdAt: referralCodes.createdAt,
+      userEmail: users.email,
+      userName: users.username,
+    })
+      .from(referralCodes)
+      .leftJoin(users, eq(referralCodes.userId, users.id))
+      .orderBy(desc(referralCodes.totalReferrals));
+  }
+
+  async recordReferralUsage(referralCodeId: string, referredUserId: string) {
+    await db.update(referralCodes)
+      .set({ totalReferrals: sql`total_referrals + 1` })
+      .where(eq(referralCodes.id, referralCodeId));
+    const [r] = await db.insert(referralUsages).values({ referralCodeId, referredUserId }).returning();
+    return r;
+  }
+
+  // ─── GIFT CONFIRMATIONS ───────────────────────────────────────────────────────
+  async getGiftConfirmations(invitationId: string) {
+    return db.select().from(giftConfirmations)
+      .where(eq(giftConfirmations.invitationId, invitationId))
+      .orderBy(desc(giftConfirmations.createdAt));
+  }
+
+  async createGiftConfirmation(data: InsertGiftConfirmation) {
+    const [g] = await db.insert(giftConfirmations).values(data).returning();
+    return g;
   }
 }
 

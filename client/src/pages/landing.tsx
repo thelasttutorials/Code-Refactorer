@@ -7,10 +7,21 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Skeleton } from "@/components/ui/skeleton";
 import { Heart, Sparkles, Smartphone, Globe, Edit3, Image, Gift, Users, CheckCircle, Star, ArrowRight, Play, Eye } from "lucide-react";
 import { motion } from "framer-motion";
+import * as LucideIcons from "lucide-react";
 import type { ThemeWithStats } from "@shared/schema";
 
 const fadeIn = { hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } };
 const stagger = { visible: { transition: { staggerChildren: 0.1 } } };
+
+function getCmsValue(settings: Record<string, any> | undefined, key: string, fallback: any) {
+  if (!settings || !settings[key]) return fallback;
+  try {
+    const val = settings[key];
+    return typeof val === 'string' ? JSON.parse(val) : val;
+  } catch (e) {
+    return settings[key] || fallback;
+  }
+}
 
 function Navbar() {
   return (

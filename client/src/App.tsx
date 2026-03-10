@@ -9,6 +9,7 @@ import Landing from "@/pages/landing";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
 import Dashboard from "@/pages/dashboard";
+import GuestManagement from "@/pages/guest-management";
 import InvitationEditor from "@/pages/invitation-editor";
 import PublicInvitation from "@/pages/public-invitation";
 import AdminDashboard from "@/pages/admin-dashboard";
@@ -16,16 +17,22 @@ import AdminUsers from "@/pages/admin-users";
 import AdminInvitations from "@/pages/admin-invitations";
 import AdminThemes from "@/pages/admin-themes";
 import AdminThemeBuilder from "@/pages/admin-theme-builder";
+import AdminCMS from "@/pages/admin-cms";
 import AdminSettings from "@/pages/admin-settings";
 import ThemesListing from "@/pages/themes-listing";
 import ThemeDetail from "@/pages/theme-detail";
 import ThemePreview from "@/pages/theme-preview";
 import DashboardBilling from "@/pages/dashboard-billing";
+import DomainSettings from "@/pages/domain-settings";
 import AdminPayments from "@/pages/admin-payments";
+import AdminDomains from "@/pages/admin-domains";
 import AdminMusic from "@/pages/admin-music";
+import AdminCoupons from "@/pages/admin-coupons";
+import AdminReferrals from "@/pages/admin-referrals";
 import GuestCheckin from "@/pages/guest-checkin";
 import MyTemplates from "@/pages/my-templates";
 import TemplateBuilder from "@/pages/template-builder";
+import MediaLibrary from "@/pages/media-library";
 
 function ProtectedRoute({ component: Component, adminOnly = false }: { component: React.ComponentType; adminOnly?: boolean }) {
   const { user, isLoading } = useAuth();
@@ -67,7 +74,10 @@ function Router() {
       <Route path="/dashboard/invitations"><ProtectedRoute component={Dashboard} /></Route>
       <Route path="/dashboard/invitations/new"><ProtectedRoute component={InvitationEditor} /></Route>
       <Route path="/dashboard/invitations/:id/edit"><ProtectedRoute component={InvitationEditor} /></Route>
+      <Route path="/dashboard/guests"><ProtectedRoute component={GuestManagement} /></Route>
       <Route path="/dashboard/billing"><ProtectedRoute component={DashboardBilling} /></Route>
+      <Route path="/dashboard/domain"><ProtectedRoute component={DomainSettings} /></Route>
+      <Route path="/dashboard/media"><ProtectedRoute component={MediaLibrary} /></Route>
       <Route path="/dashboard/templates"><ProtectedRoute component={MyTemplates} /></Route>
       <Route path="/dashboard/templates/new"><ProtectedRoute component={TemplateBuilder} /></Route>
       <Route path="/dashboard/templates/:id/edit"><ProtectedRoute component={TemplateBuilder} /></Route>
@@ -79,9 +89,13 @@ function Router() {
       <Route path="/admin/themes"><ProtectedRoute component={AdminThemes} adminOnly /></Route>
       <Route path="/admin/themes/new"><ProtectedRoute component={AdminThemeBuilder} adminOnly /></Route>
       <Route path="/admin/themes/:id"><ProtectedRoute component={AdminThemeBuilder} adminOnly /></Route>
+      <Route path="/admin/cms"><ProtectedRoute component={AdminCMS} adminOnly /></Route>
       <Route path="/admin/settings"><ProtectedRoute component={AdminSettings} adminOnly /></Route>
       <Route path="/admin/payments"><ProtectedRoute component={AdminPayments} adminOnly /></Route>
+      <Route path="/admin/domains"><ProtectedRoute component={AdminDomains} adminOnly /></Route>
       <Route path="/admin/music"><ProtectedRoute component={AdminMusic} adminOnly /></Route>
+      <Route path="/admin/coupons"><ProtectedRoute component={AdminCoupons} adminOnly /></Route>
+      <Route path="/admin/referrals"><ProtectedRoute component={AdminReferrals} adminOnly /></Route>
 
       <Route component={NotFound} />
     </Switch>

@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Heart, Plus, Eye, Edit2, Trash2, MoreHorizontal, Globe, Lock, Copy,
-  ExternalLink, Share2, CheckCircle, Crown, Clock, AlertTriangle, Star,
+  ExternalLink, Share2, CheckCircle, Crown, Clock, AlertTriangle, Star, CopyPlus,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -208,6 +208,14 @@ function InvitationCard({ inv }: { inv: Invitation }) {
     },
   });
 
+  const duplicateInv = useMutation({
+    mutationFn: () => apiRequest("POST", `/api/invitations/${inv.id}/duplicate`).then(r => r.json()),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/invitations"] });
+      toast({ title: "Undangan berhasil diduplikat!" });
+    },
+  });
+
   const invUrl = `${window.location.origin}/invitation/${inv.slug}`;
 
   function copyLink() {
@@ -241,6 +249,9 @@ function InvitationCard({ inv }: { inv: Invitation }) {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => navigate(`/dashboard/invitations/${inv.id}/edit`)} data-testid={`menu-edit-${inv.id}`}>
                   <Edit2 className="w-4 h-4 mr-2" /> Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => duplicateInv.mutate()} disabled={duplicateInv.isPending} data-testid={`menu-duplicate-${inv.id}`}>
+                  <CopyPlus className="w-4 h-4 mr-2" /> Duplikat
                 </DropdownMenuItem>
                 {inv.status === "published" && (
                   <>

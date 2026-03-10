@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useRoute, Link } from "wouter";
+import { useRoute, Link, useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,12 +11,13 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
-  Heart, MapPin, Calendar, Clock, Music, Music2, ChevronDown, Copy, CheckCircle, Send, User, Users, Share2, X
+  Heart, MapPin, Calendar, Clock, Music, Music2, ChevronDown, Copy, CheckCircle, Send, User, Users, Share2, X, Navigation, CalendarDays, MessageCircle
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Invitation, RsvpResponse, GuestMessage, DigitalGift, GalleryImage, WeddingTheme, ThemeBlock, UserTemplate, UserTemplateSection } from "@shared/schema";
+import type { Invitation, RsvpResponse, GuestMessage, DigitalGift, GalleryImage, WeddingTheme, ThemeBlock, UserTemplate, UserTemplateSection, LoveStoryItem, Guest } from "@shared/schema";
 import { motion, AnimatePresence } from "framer-motion";
 
 type PublicData = {
@@ -25,10 +26,12 @@ type PublicData = {
   messages: GuestMessage[];
   gifts: DigitalGift[];
   gallery: GalleryImage[];
+  loveStory: LoveStoryItem[];
   theme: WeddingTheme | null;
   blocks: ThemeBlock[];
   userTemplate?: UserTemplate | null;
   userTemplateSections?: UserTemplateSection[];
+  showWatermark?: boolean;
 };
 
 function useCountdown(targetDate: string | undefined) {
@@ -119,16 +122,27 @@ const messageSchema = z.object({
   message: z.string().min(3, "Pesan wajib diisi"),
 });
 
+const giftConfirmSchema = z.object({
+  senderName: z.string().min(2, "Nama pengirim wajib diisi"),
+  amount: z.coerce.number().optional(),
+  message: z.string().optional(),
+  giftId: z.string(),
+});
+
 export default function PublicInvitation() {
   const [, paramsInvite] = useRoute("/invite/:slug");
   const [, paramsInvitation] = useRoute("/invitation/:slug");
   const slug = paramsInvite?.slug || paramsInvitation?.slug;
   const { toast } = useToast();
+  const search = useSearch();
+  const guestToken = new URLSearchParams(search).get("guest");
+
   const [rsvpSent, setRsvpSent] = useState(false);
   const [msgSent, setMsgSent] = useState(false);
   const [copiedGift, setCopiedGift] = useState<string | null>(null);
   const [isOpened, setIsOpened] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [confirmingGiftId, setConfirmingGiftId] = useState<string | null>(null);
 
   const { data, isLoading, isError } = useQuery<PublicData>({
     queryKey: ["/api/public/invitation", slug],
@@ -139,16 +153,40 @@ export default function PublicInvitation() {
     enabled: !!slug,
   });
 
+  const { data: guestData } = useQuery<Guest>({
+    queryKey: ["/api/public/guest", guestToken],
+    queryFn: () => fetch(`/api/public/guest/${guestToken}`).then(r => r.ok ? r.json() : null),
+    enabled: !!guestToken,
+  });
+
   const countdown = useCountdown(data?.invitation?.receptionDate ?? data?.invitation?.akadDate ?? undefined);
 
   const rsvpForm = useForm<z.infer<typeof rsvpSchema>>({
     resolver: zodResolver(rsvpSchema),
-    defaultValues: { name: "", phone: "", attending: "yes", guestCount: 1, message: "" },
+    defaultValues: { name: guestData?.name || "", phone: guestData?.phone || "", attending: "yes", guestCount: guestData?.guestCount || 1, message: "" },
   });
+
+  // Update RSVP form when guest data is loaded
+  useEffect(() => {
+    if (guestData) {
+      rsvpForm.reset({
+        name: guestData.name,
+        phone: guestData.phone || "",
+        attending: "yes",
+        guestCount: guestData.guestCount || 1,
+        message: "",
+      });
+    }
+  }, [guestData, rsvpForm]);
 
   const msgForm = useForm<z.infer<typeof messageSchema>>({
     resolver: zodResolver(messageSchema),
-    defaultValues: { name: "", message: "" },
+    defaultValues: { name: guestData?.name || "", message: "" },
+  });
+
+  const giftConfirmForm = useForm<z.infer<typeof giftConfirmSchema>>({
+    resolver: zodResolver(giftConfirmSchema),
+    defaultValues: { senderName: guestData?.name || "", amount: undefined, message: "", giftId: "" },
   });
 
   const submitRsvp = useMutation({
@@ -160,6 +198,12 @@ export default function PublicInvitation() {
   const submitMsg = useMutation({
     mutationFn: (d: z.infer<typeof messageSchema>) => apiRequest("POST", `/api/public/invitation/${slug}/messages`, d).then(r => r.json()),
     onSuccess: () => { setMsgSent(true); msgForm.reset(); setTimeout(() => setMsgSent(false), 3000); toast({ title: "Ucapan terkirim!" }); },
+    onError: (err: Error) => toast({ title: "Gagal", description: err.message, variant: "destructive" }),
+  });
+
+  const submitGiftConfirm = useMutation({
+    mutationFn: (d: z.infer<typeof giftConfirmSchema>) => apiRequest("POST", `/api/public/invitation/${slug}/gift-confirm`, d).then(r => r.json()),
+    onSuccess: () => { setConfirmingGiftId(null); giftConfirmForm.reset(); toast({ title: "Konfirmasi transfer terkirim! Terima kasih." }); },
     onError: (err: Error) => toast({ title: "Gagal", description: err.message, variant: "destructive" }),
   });
 

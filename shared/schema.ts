@@ -28,12 +28,16 @@ export const invitations = pgTable("invitations", {
   akadTime: text("akad_time"),
   akadVenue: text("akad_venue"),
   akadAddress: text("akad_address"),
+  akadMapsUrl: text("akad_maps_url"),
   receptionDate: text("reception_date"),
   receptionTime: text("reception_time"),
   receptionVenue: text("reception_venue"),
   receptionAddress: text("reception_address"),
+  receptionMapsUrl: text("reception_maps_url"),
   mapsUrl: text("maps_url"),
   musicUrl: text("music_url"),
+  musicLabel: text("music_label"),
+  saveTheDateEnabled: boolean("save_the_date_enabled").default(false),
   status: text("status").notNull().default("draft"),
   publishedAt: timestamp("published_at"),
   themeId: varchar("theme_id"),
@@ -165,6 +169,8 @@ export const payments = pgTable("payments", {
   amount: integer("amount").notNull(),
   uniqueCode: integer("unique_code").notNull().default(0),
   finalAmount: integer("final_amount").notNull(),
+  discountAmount: integer("discount_amount").default(0),
+  couponCode: text("coupon_code"),
   paymentMethod: text("payment_method").notNull().default("BANK_TRANSFER"),
   status: text("status").notNull().default("PENDING"),
   bankAccountId: varchar("bank_account_id").references(() => bankAccounts.id),
@@ -239,6 +245,113 @@ export const userTemplateSections = pgTable("user_template_sections", {
   sortOrder: integer("sort_order").default(0),
   content: jsonb("content").default({}),
   style: jsonb("style").default({}),
+});
+
+// ─── GUESTS ───────────────────────────────────────────────────────────────────
+export const guests = pgTable("guests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invitationId: varchar("invitation_id").notNull().references(() => invitations.id),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  email: text("email"),
+  category: text("category").notNull().default("lainnya"),
+  guestCount: integer("guest_count").default(1),
+  notes: text("notes"),
+  guestToken: varchar("guest_token").unique().default(sql`gen_random_uuid()`),
+  invitedStatus: text("invited_status").notNull().default("not_invited"),
+  rsvpStatus: text("rsvp_status").notNull().default("pending"),
+  checkedIn: boolean("checked_in").default(false),
+  checkedInAt: timestamp("checked_in_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// ─── LOVE STORY ───────────────────────────────────────────────────────────────
+export const loveStoryItems = pgTable("love_story_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invitationId: varchar("invitation_id").notNull().references(() => invitations.id),
+  title: text("title").notNull(),
+  dateLabel: text("date_label"),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ─── MEDIA ASSETS ─────────────────────────────────────────────────────────────
+export const mediaAssets = pgTable("media_assets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  filename: text("filename").notNull(),
+  originalName: text("original_name"),
+  fileUrl: text("file_url").notNull(),
+  fileType: text("file_type").notNull().default("image"),
+  fileSize: integer("file_size"),
+  mimeType: text("mime_type"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ─── CUSTOM DOMAINS ───────────────────────────────────────────────────────────
+export const customDomains = pgTable("custom_domains", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique().references(() => users.id),
+  domain: text("domain").notNull(),
+  status: text("status").notNull().default("pending"),
+  verificationToken: varchar("verification_token").default(sql`gen_random_uuid()`),
+  adminNotes: text("admin_notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// ─── COUPONS ──────────────────────────────────────────────────────────────────
+export const coupons = pgTable("coupons", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  code: text("code").notNull().unique(),
+  discountType: text("discount_type").notNull().default("percentage"),
+  discountValue: integer("discount_value").notNull(),
+  maxUsage: integer("max_usage"),
+  usageCount: integer("usage_count").default(0),
+  expiresAt: timestamp("expires_at"),
+  isActive: boolean("is_active").default(true),
+  appliesTo: text("applies_to").default("all"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const couponUsages = pgTable("coupon_usages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  couponId: varchar("coupon_id").notNull().references(() => coupons.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  paymentId: varchar("payment_id"),
+  discountAmount: integer("discount_amount").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ─── REFERRALS ────────────────────────────────────────────────────────────────
+export const referralCodes = pgTable("referral_codes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique().references(() => users.id),
+  code: text("code").notNull().unique(),
+  totalReferrals: integer("total_referrals").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const referralUsages = pgTable("referral_usages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  referralCodeId: varchar("referral_code_id").notNull().references(() => referralCodes.id),
+  referredUserId: varchar("referred_user_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ─── GIFT CONFIRMATIONS ───────────────────────────────────────────────────────
+export const giftConfirmations = pgTable("gift_confirmations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invitationId: varchar("invitation_id").notNull().references(() => invitations.id),
+  giftId: varchar("gift_id"),
+  senderName: text("sender_name").notNull(),
+  amount: integer("amount"),
+  message: text("message"),
+  method: text("method").notNull().default("transfer"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 // ─── WEDDING PLANNER (kept for DB compat, not exposed in UI) ─────────────────
@@ -360,6 +473,15 @@ export const insertGuestCheckinSchema = createInsertSchema(guestCheckins).omit({
 export const insertShareTrackingSchema = createInsertSchema(shareTracking).omit({ id: true, createdAt: true });
 export const insertUserTemplateSchema = createInsertSchema(userTemplates).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertUserTemplateSectionSchema = createInsertSchema(userTemplateSections).omit({ id: true });
+export const insertGuestSchema = createInsertSchema(guests).omit({ id: true, guestToken: true, createdAt: true, updatedAt: true });
+export const insertLoveStoryItemSchema = createInsertSchema(loveStoryItems).omit({ id: true, createdAt: true });
+export const insertMediaAssetSchema = createInsertSchema(mediaAssets).omit({ id: true, createdAt: true });
+export const insertCustomDomainSchema = createInsertSchema(customDomains).omit({ id: true, verificationToken: true, createdAt: true, updatedAt: true });
+export const insertCouponSchema = createInsertSchema(coupons).omit({ id: true, usageCount: true, createdAt: true });
+export const insertCouponUsageSchema = createInsertSchema(couponUsages).omit({ id: true, createdAt: true });
+export const insertReferralCodeSchema = createInsertSchema(referralCodes).omit({ id: true, totalReferrals: true, createdAt: true });
+export const insertReferralUsageSchema = createInsertSchema(referralUsages).omit({ id: true, createdAt: true });
+export const insertGiftConfirmationSchema = createInsertSchema(giftConfirmations).omit({ id: true, createdAt: true });
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -399,6 +521,21 @@ export type UserTemplate = typeof userTemplates.$inferSelect;
 export type InsertUserTemplate = z.infer<typeof insertUserTemplateSchema>;
 export type UserTemplateSection = typeof userTemplateSections.$inferSelect;
 export type InsertUserTemplateSection = z.infer<typeof insertUserTemplateSectionSchema>;
+export type Guest = typeof guests.$inferSelect;
+export type InsertGuest = z.infer<typeof insertGuestSchema>;
+export type LoveStoryItem = typeof loveStoryItems.$inferSelect;
+export type InsertLoveStoryItem = z.infer<typeof insertLoveStoryItemSchema>;
+export type MediaAsset = typeof mediaAssets.$inferSelect;
+export type InsertMediaAsset = z.infer<typeof insertMediaAssetSchema>;
+export type CustomDomain = typeof customDomains.$inferSelect;
+export type InsertCustomDomain = z.infer<typeof insertCustomDomainSchema>;
+export type Coupon = typeof coupons.$inferSelect;
+export type InsertCoupon = z.infer<typeof insertCouponSchema>;
+export type CouponUsage = typeof couponUsages.$inferSelect;
+export type ReferralCode = typeof referralCodes.$inferSelect;
+export type ReferralUsage = typeof referralUsages.$inferSelect;
+export type GiftConfirmation = typeof giftConfirmations.$inferSelect;
+export type InsertGiftConfirmation = z.infer<typeof insertGiftConfirmationSchema>;
 
 export type ThemeGlobalSettings = {
   fontHeading?: string;

@@ -1,105 +1,206 @@
-import { useEffect, useState } from "react";
+import { useState, useMemo } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute } from "wouter";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, XCircle, Loader2, Heart, QrCode } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Search,
+  CheckCircle2,
+  Users,
+  UserCheck,
+  QrCode,
+  Loader2,
+  Heart,
+  User,
+} from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Guest, GuestCheckin } from "@shared/schema";
+import { format } from "date-fns";
+import { id as idLocale } from "date-fns/locale";
 
-type CheckinResult = { success: boolean; message?: string; guestName?: string; checkinTime?: string; };
-
-export default function GuestCheckin() {
-  const [, params] = useRoute("/checkin/:invitationId/:rsvpId");
+export default function GuestCheckinPage() {
+  const { toast } = useToast();
+  const [, params] = useRoute("/checkin/:invitationId");
   const invitationId = params?.invitationId;
-  const rsvpId = params?.rsvpId;
 
-  const [state, setState] = useState<"loading" | "success" | "error" | "already">("loading");
-  const [result, setResult] = useState<CheckinResult | null>(null);
+  const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    if (!invitationId) return;
+  const { data: guests, isLoading: isLoadingGuests } = useQuery<Guest[]>({
+    queryKey: ["/api/invitations", invitationId, "guests"],
+    enabled: !!invitationId,
+  });
 
-    const doCheckin = async () => {
-      try {
-        const body: Record<string, string> = { invitationId, guestName: "Tamu" };
-        if (rsvpId && rsvpId !== "unknown") body.rsvpId = rsvpId;
+  const { data: stats } = useQuery<{
+    total: number;
+    invited: number;
+    rsvpConfirmed: number;
+    rsvpDeclined: number;
+    checkedIn: number;
+  }>({
+    queryKey: ["/api/invitations", invitationId, "guest-stats"],
+    enabled: !!invitationId,
+  });
 
-        const res = await fetch("/api/checkin", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
+  const { data: recentCheckins } = useQuery<GuestCheckin[]>({
+    queryKey: ["/api/invitations", invitationId, "checkins"],
+    enabled: !!invitationId,
+  });
 
-        if (res.ok) {
-          const data = await res.json();
-          setResult({ success: true, guestName: data.guestName, checkinTime: data.checkinTime });
-          setState("success");
-        } else {
-          const err = await res.json();
-          setResult({ success: false, message: err.message });
-          setState("error");
-        }
-      } catch {
-        setResult({ success: false, message: "Terjadi kesalahan. Coba lagi." });
-        setState("error");
-      }
-    };
+  const checkinMutation = useMutation({
+    mutationFn: async (token: string) => {
+      return apiRequest("POST", "/api/guests/checkin-public", { token });
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invitations", invitationId, "guests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invitations", invitationId, "guest-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invitations", invitationId, "checkins"] });
+      toast({ 
+        title: "Check-in Berhasil!", 
+        description: `Selamat datang, ${data.guest?.name || "Tamu"}` 
+      });
+      setSearch("");
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Check-in Gagal", 
+        description: error.message || "Tamu tidak ditemukan atau sudah check-in",
+        variant: "destructive"
+      });
+    },
+  });
 
-    doCheckin();
-  }, [invitationId, rsvpId]);
+  const filteredGuests = useMemo(() => {
+    if (!guests || !search) return [];
+    return guests.filter((g) => 
+      g.name.toLowerCase().includes(search.toLowerCase()) || 
+      (g.guestToken && g.guestToken.includes(search))
+    ).slice(0, 5);
+  }, [guests, search]);
+
+  if (!invitationId) return <div>Invalid Invitation ID</div>;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-rose-50 to-pink-50 dark:from-rose-950/20 dark:to-pink-950/20 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 md:p-8">
+      <div className="max-w-md mx-auto space-y-6">
+        <div className="text-center space-y-2">
           <div className="inline-flex items-center gap-2 mb-2">
-            <Heart className="w-6 h-6 text-rose-500" />
-            <span className="text-xl font-bold">WedSaaS</span>
+            <Heart className="w-6 h-6 text-rose-500 fill-rose-500" />
+            <span className="text-2xl font-bold">WedSaaS</span>
           </div>
-          <p className="text-muted-foreground text-sm">Check-in Tamu Undangan</p>
+          <h1 className="text-xl font-bold text-foreground">Staff Check-in</h1>
+          <p className="text-sm text-muted-foreground">Pindai atau cari tamu untuk melakukan check-in</p>
         </div>
 
-        <Card>
-          <CardContent className="pt-8 pb-8 text-center">
-            {state === "loading" && (
-              <div className="flex flex-col items-center gap-3">
-                <Loader2 className="w-12 h-12 text-primary animate-spin" />
-                <p className="text-muted-foreground">Memproses check-in...</p>
-              </div>
-            )}
+        {/* Stats */}
+        <div className="grid grid-cols-2 gap-4">
+          <Card className="hover-elevate">
+            <CardContent className="p-4 flex flex-col items-center text-center">
+              <Users className="w-5 h-5 text-blue-500 mb-1" />
+              <p className="text-2xl font-bold" data-testid="text-total-guests">{stats?.total || 0}</p>
+              <p className="text-xs text-muted-foreground font-medium uppercase">Total Tamu</p>
+            </CardContent>
+          </Card>
+          <Card className="hover-elevate">
+            <CardContent className="p-4 flex flex-col items-center text-center">
+              <UserCheck className="w-5 h-5 text-green-500 mb-1" />
+              <p className="text-2xl font-bold" data-testid="text-checked-in">{stats?.checkedIn || 0}</p>
+              <p className="text-xs text-muted-foreground font-medium uppercase">Hadir</p>
+            </CardContent>
+          </Card>
+        </div>
 
-            {state === "success" && (
-              <div className="flex flex-col items-center gap-3">
-                <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                  <CheckCircle2 className="w-9 h-9 text-green-600" data-testid="icon-checkin-success" />
-                </div>
-                <h2 className="text-xl font-bold text-green-700 dark:text-green-400">Check-in Berhasil!</h2>
-                {result?.guestName && result.guestName !== "Tamu" && (
-                  <p className="text-muted-foreground">Selamat datang, <strong>{result.guestName}</strong>!</p>
-                )}
-                <p className="text-muted-foreground">Selamat menikmati acara pernikahan yang berbahagia 💕</p>
-                {result?.checkinTime && (
-                  <p className="text-xs text-muted-foreground">
-                    Waktu: {new Date(result.checkinTime).toLocaleString("id-ID")}
-                  </p>
-                )}
-              </div>
-            )}
+        {/* Search */}
+        <Card className="border-primary/20">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-primary" /> Check-in Tamu
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input 
+                placeholder="Cari nama atau input token..." 
+                className="pl-9 h-12 text-lg"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                data-testid="input-checkin-search"
+              />
+            </div>
 
-            {state === "error" && (
-              <div className="flex flex-col items-center gap-3">
-                <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
-                  <XCircle className="w-9 h-9 text-red-600" data-testid="icon-checkin-error" />
+            <div className="space-y-2">
+              {filteredGuests.map((guest) => (
+                <div 
+                  key={guest.id} 
+                  className="p-3 rounded-lg border border-border bg-card flex items-center justify-between gap-3"
+                  data-testid={`guest-result-${guest.id}`}
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate">{guest.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {guest.category} • {guest.guestCount} orang
+                    </p>
+                  </div>
+                  {guest.checkedIn ? (
+                    <Badge variant="outline" className="text-green-600 bg-green-50 border-green-200">
+                      Hadir
+                    </Badge>
+                  ) : (
+                    <Button 
+                      size="sm" 
+                      onClick={() => checkinMutation.mutate(guest.guestToken || "")}
+                      disabled={checkinMutation.isPending}
+                      data-testid={`button-checkin-${guest.id}`}
+                    >
+                      Check-in
+                    </Button>
+                  )}
                 </div>
-                <h2 className="text-xl font-bold text-red-700 dark:text-red-400">Check-in Gagal</h2>
-                <p className="text-muted-foreground text-sm">{result?.message || "QR code tidak valid atau sudah kadaluarsa."}</p>
-                <Button variant="outline" onClick={() => window.location.reload()}>Coba Lagi</Button>
-              </div>
-            )}
+              ))}
+              {search && filteredGuests.length === 0 && !isLoadingGuests && (
+                <p className="text-center text-sm text-muted-foreground py-4">Tamu tidak ditemukan</p>
+              )}
+            </div>
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-muted-foreground mt-4">
-          Powered by WedSaaS — Undangan Digital Indonesia
-        </p>
+        {/* Recent Check-ins */}
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4" /> Check-in Terakhir
+          </h2>
+          <div className="space-y-2">
+            {recentCheckins?.slice(0, 5).map((checkin) => (
+              <div key={checkin.id} className="flex items-center gap-3 p-3 bg-card rounded-lg border border-border">
+                <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center shrink-0">
+                  <User className="w-4 h-4 text-slate-500" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{checkin.guestName}</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    {format(new Date(checkin.checkinTime), "HH:mm:ss", { locale: idLocale })}
+                  </p>
+                </div>
+                <CheckCircle2 className="w-4 h-4 text-green-500" />
+              </div>
+            ))}
+            {(!recentCheckins || recentCheckins.length === 0) && (
+              <Card className="bg-transparent border-dashed">
+                <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                  Belum ada tamu yang check-in
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

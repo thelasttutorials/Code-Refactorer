@@ -16,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { LayoutTemplate, Plus, Edit2, Trash2, Eye, Palette } from "lucide-react";
+import { LayoutTemplate, Plus, Edit2, Trash2, Eye, Palette, CopyPlus } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { UserTemplate, WeddingTheme } from "@shared/schema";
@@ -61,6 +61,15 @@ export default function MyTemplates() {
     onError: (err: any) => toast({ title: "Gagal", description: err.message, variant: "destructive" }),
   });
 
+  const duplicateMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("POST", `/api/user-templates/${id}/duplicate`).then(r => r.json()),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/user-templates"] });
+      toast({ title: "Template berhasil diduplikat!" });
+    },
+    onError: (err: any) => toast({ title: "Gagal", description: err.message, variant: "destructive" }),
+  });
+
   return (
     <DashboardLayout>
       <div className="p-6 max-w-5xl mx-auto">
@@ -100,6 +109,16 @@ export default function MyTemplates() {
                       <Link href={`/dashboard/templates/${tpl.id}/edit`}>
                         <Edit2 className="w-3 h-3" /> Edit
                       </Link>
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="h-7 w-7"
+                      onClick={() => duplicateMutation.mutate(tpl.id)}
+                      disabled={duplicateMutation.isPending}
+                      data-testid={`button-duplicate-template-${tpl.id}`}
+                    >
+                      <CopyPlus className="w-3 h-3" />
                     </Button>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>

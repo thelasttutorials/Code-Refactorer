@@ -1,5 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useAuth, useLogout } from "@/hooks/use-auth";
+import { useState, useEffect } from "react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
   SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
@@ -12,12 +13,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   LayoutDashboard, Heart, Plus, Settings, LogOut, ChevronDown, Shield,
-  Users, Palette, BarChart3, CreditCard, Music, LayoutTemplate,
+  Users, Palette, BarChart3, CreditCard, Music, LayoutTemplate, Library,
+  Tag, Sun, Moon,
 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const userNavItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Undangan Saya", url: "/dashboard/invitations", icon: Heart },
+  { title: "Media Library", url: "/dashboard/media", icon: Library },
   { title: "Template Saya", url: "/dashboard/templates", icon: LayoutTemplate },
   { title: "Berlangganan", url: "/dashboard/billing", icon: CreditCard },
 ];
@@ -28,7 +32,10 @@ const adminNavItems = [
   { title: "Semua Undangan", url: "/admin/invitations", icon: Heart },
   { title: "Theme Builder", url: "/admin/themes", icon: Palette },
   { title: "Pembayaran", url: "/admin/payments", icon: CreditCard },
+  { title: "Kupon", url: "/admin/coupons", icon: Tag },
+  { title: "Referral", url: "/admin/referrals", icon: Users },
   { title: "Musik", url: "/admin/music", icon: Music },
+  { title: "CMS Landing", url: "/admin/cms", icon: LayoutDashboard },
   { title: "Pengaturan", url: "/admin/settings", icon: Settings },
 ];
 

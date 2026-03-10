@@ -21,11 +21,12 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
-  ArrowLeft, Save, Globe, Lock, ExternalLink, Plus, Trash2, Copy, CheckCircle, Heart, Music2, LayoutTemplate
+  ArrowLeft, Save, Globe, Lock, ExternalLink, Plus, Trash2, Copy, CheckCircle, Heart, Music2, LayoutTemplate, Wand2, Edit2
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Invitation, WeddingTheme, DigitalGift, GalleryImage, UserTemplate, MusicTrack } from "@shared/schema";
+import { AICopyAssistant } from "@/components/ai-copy-assistant";
+import type { Invitation, WeddingTheme, DigitalGift, GalleryImage, UserTemplate, MusicTrack, LoveStoryItem } from "@shared/schema";
 
 const invSchema = z.object({
   brideName: z.string().min(2, "Nama mempelai wanita wajib diisi"),
@@ -39,12 +40,16 @@ const invSchema = z.object({
   akadTime: z.string().optional(),
   akadVenue: z.string().optional(),
   akadAddress: z.string().optional(),
+  akadMapsUrl: z.string().url("URL tidak valid").optional().or(z.literal("")),
   receptionDate: z.string().optional(),
   receptionTime: z.string().optional(),
   receptionVenue: z.string().optional(),
   receptionAddress: z.string().optional(),
+  receptionMapsUrl: z.string().url("URL tidak valid").optional().or(z.literal("")),
   mapsUrl: z.string().url("URL tidak valid").optional().or(z.literal("")),
   musicUrl: z.string().url("URL tidak valid").optional().or(z.literal("")),
+  musicLabel: z.string().optional(),
+  saveTheDateEnabled: z.boolean().default(false),
   themeId: z.string().optional(),
   slug: z.string().optional(),
 });
@@ -240,6 +245,183 @@ function GalleryManager({ invitationId }: { invitationId: string }) {
   );
 }
 
+function LoveStoryManager({ invitationId }: { invitationId: string }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<LoveStoryItem | null>(null);
+  const [form, setForm] = useState({ title: "", dateLabel: "", description: "", imageUrl: "" });
+
+  const { data: items = [], isLoading } = useQuery<LoveStoryItem[]>({
+    queryKey: ["/api/invitations", invitationId, "love-story"],
+    queryFn: () => fetch(`/api/invitations/${invitationId}/love-story`, { credentials: "include" }).then(r => r.json()),
+    enabled: !!invitationId,
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: (data: typeof form) => {
+      if (editingItem) {
+        return apiRequest("PUT", `/api/invitations/${invitationId}/love-story/${editingItem.id}`, data).then(r => r.json());
+      }
+      return apiRequest("POST", `/api/invitations/${invitationId}/love-story`, { ...data, sortOrder: items.length }).then(r => r.json());
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/invitations", invitationId, "love-story"] });
+      setOpen(false);
+      setEditingItem(null);
+      setForm({ title: "", dateLabel: "", description: "", imageUrl: "" });
+      toast({ title: editingItem ? "Cerita diperbarui" : "Cerita ditambahkan" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (itemId: string) => apiRequest("DELETE", `/api/invitations/${invitationId}/love-story/${itemId}`).then(r => r.json()),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/invitations", invitationId, "love-story"] });
+      toast({ title: "Cerita dihapus" });
+    },
+  });
+
+  const handleEdit = (item: LoveStoryItem) => {
+    setEditingItem(item);
+    setForm({
+      title: item.title || "",
+      dateLabel: item.dateLabel || "",
+      description: item.description || "",
+      imageUrl: item.imageUrl || "",
+    });
+    setOpen(true);
+  };
+
+  const handleAddNew = () => {
+    setEditingItem(null);
+    setForm({ title: "", dateLabel: "", description: "", imageUrl: "" });
+    setOpen(true);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="font-medium text-foreground">Cerita Cinta Kamu</h3>
+          <p className="text-sm text-muted-foreground">Bagikan momen spesial perjalanan cinta kalian</p>
+        </div>
+        <Button size="sm" onClick={handleAddNew} data-testid="button-add-love-story">
+          <Plus className="w-4 h-4 mr-1" /> Tambah Momen
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4">
+        {items.map((item) => (
+          <Card key={item.id} className="overflow-hidden" data-testid={`love-story-item-${item.id}`}>
+            <div className="flex flex-col sm:flex-row">
+              {item.imageUrl && (
+                <div className="w-full sm:w-32 h-32 flex-shrink-0">
+                  <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
+                </div>
+              )}
+              <CardContent className="p-4 flex-1">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <h4 className="font-bold text-foreground">{item.title}</h4>
+                    {item.dateLabel && <p className="text-xs text-primary font-medium mb-1">{item.dateLabel}</p>}
+                    <p className="text-sm text-muted-foreground line-clamp-3">{item.description}</p>
+                  </div>
+                  <div className="flex gap-1 ml-2">
+                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEdit(item)} data-testid={`button-edit-love-story-${item.id}`}>
+                      <Edit2 className="w-4 h-4" />
+                    </Button>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" data-testid={`button-delete-love-story-${item.id}`}>
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Hapus Momen?</AlertDialogTitle>
+                          <AlertDialogDescription>Tindakan ini tidak dapat dibatalkan.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Batal</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => deleteMutation.mutate(item.id)} className="bg-destructive text-destructive-foreground">Hapus</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                </div>
+              </CardContent>
+            </div>
+          </Card>
+        ))}
+
+        {items.length === 0 && !isLoading && (
+          <div className="text-center py-10 border-2 border-dashed rounded-lg">
+            <Heart className="w-10 h-10 text-muted-foreground/30 mx-auto mb-2" />
+            <p className="text-sm text-muted-foreground">Belum ada momen. Tambahkan cerita cinta kalian!</p>
+          </div>
+        )}
+      </div>
+
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{editingItem ? "Edit Momen" : "Tambah Momen"}</AlertDialogTitle>
+          </AlertDialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Judul Momen</label>
+              <Input
+                placeholder="Contoh: Pertama Kali Bertemu"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                data-testid="input-love-story-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Tanggal / Tahun</label>
+              <Input
+                placeholder="Contoh: 2 Februari 2020"
+                value={form.dateLabel}
+                onChange={(e) => setForm({ ...form, dateLabel: e.target.value })}
+                data-testid="input-love-story-date"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Cerita Singkat</label>
+              <Textarea
+                placeholder="Tuliskan cerita singkat momen ini..."
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                data-testid="input-love-story-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">URL Foto (opsional)</label>
+              <Input
+                placeholder="https://..."
+                value={form.imageUrl}
+                onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                data-testid="input-love-story-image"
+              />
+            </div>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setOpen(false)}>Batal</AlertDialogCancel>
+            <Button
+              onClick={() => saveMutation.mutate(form)}
+              disabled={!form.title || saveMutation.isPending}
+              data-testid="button-save-love-story"
+            >
+              {saveMutation.isPending ? "Menyimpan..." : "Simpan"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
 export default function InvitationEditor() {
   const [, params] = useRoute("/dashboard/invitations/:id/edit");
   const invId = params?.id;
@@ -272,9 +454,9 @@ export default function InvitationEditor() {
     resolver: zodResolver(invSchema),
     defaultValues: {
       brideName: "", groomName: "", bridePhoto: "", groomPhoto: "", coverImage: "",
-      quote: "", quoteAuthor: "", akadDate: "", akadTime: "", akadVenue: "", akadAddress: "",
-      receptionDate: "", receptionTime: "", receptionVenue: "", receptionAddress: "",
-      mapsUrl: "", musicUrl: "", themeId: "", slug: "",
+      quote: "", quoteAuthor: "", akadDate: "", akadTime: "", akadVenue: "", akadAddress: "", akadMapsUrl: "",
+      receptionDate: "", receptionTime: "", receptionVenue: "", receptionAddress: "", receptionMapsUrl: "",
+      mapsUrl: "", musicUrl: "", musicLabel: "", saveTheDateEnabled: false, themeId: "", slug: "",
     },
   });
 
@@ -292,12 +474,16 @@ export default function InvitationEditor() {
         akadTime: invitation.akadTime || "",
         akadVenue: invitation.akadVenue || "",
         akadAddress: invitation.akadAddress || "",
+        akadMapsUrl: invitation.akadMapsUrl || "",
         receptionDate: invitation.receptionDate || "",
         receptionTime: invitation.receptionTime || "",
         receptionVenue: invitation.receptionVenue || "",
         receptionAddress: invitation.receptionAddress || "",
+        receptionMapsUrl: invitation.receptionMapsUrl || "",
         mapsUrl: invitation.mapsUrl || "",
         musicUrl: invitation.musicUrl || "",
+        musicLabel: invitation.musicLabel || "",
+        saveTheDateEnabled: !!invitation.saveTheDateEnabled,
         themeId: (invitation as any).userTemplateId
           ? `user:${(invitation as any).userTemplateId}`
           : (invitation.themeId || ""),
@@ -423,6 +609,11 @@ export default function InvitationEditor() {
               <TabsList className="mb-6 flex-wrap h-auto gap-1">
                 <TabsTrigger value="basic" data-testid="tab-basic">Info Dasar</TabsTrigger>
                 <TabsTrigger value="events" data-testid="tab-events">Acara</TabsTrigger>
+                {currentInvId && (
+                  <TabsTrigger value="love-story" data-testid="tab-love-story" className="gap-1">
+                    <Heart className="w-4 h-4" /> Love Story
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value="media" data-testid="tab-media">Media</TabsTrigger>
                 {currentInvId && <TabsTrigger value="gallery" data-testid="tab-gallery">Galeri</TabsTrigger>}
                 {currentInvId && <TabsTrigger value="gifts" data-testid="tab-gifts">Hadiah</TabsTrigger>}
@@ -432,70 +623,111 @@ export default function InvitationEditor() {
 
               {/* Basic Info */}
               <TabsContent value="basic">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Informasi Pasangan</CardTitle>
-                    <CardDescription>Masukkan nama dan foto pasangan</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <FormField control={form.control} name="brideName" render={({ field }) => (
+                <div className="space-y-4">
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
+                      <div>
+                        <CardTitle className="text-base">Informasi Pasangan</CardTitle>
+                        <CardDescription>Masukkan nama dan foto pasangan</CardDescription>
+                      </div>
+                      <AICopyAssistant
+                        brideName={form.watch("brideName")}
+                        groomName={form.watch("groomName")}
+                        onInsert={(field, text) => form.setValue(field as any, text)}
+                      />
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="brideName" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Nama Mempelai Wanita</FormLabel>
+                            <FormControl><Input placeholder="Nama panggilan" data-testid="input-bride-name" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={form.control} name="groomName" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Nama Mempelai Pria</FormLabel>
+                            <FormControl><Input placeholder="Nama panggilan" data-testid="input-groom-name" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="bridePhoto" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Foto Mempelai Wanita (URL)</FormLabel>
+                            <FormControl><Input placeholder="https://..." data-testid="input-bride-photo" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={form.control} name="groomPhoto" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Foto Mempelai Pria (URL)</FormLabel>
+                            <FormControl><Input placeholder="https://..." data-testid="input-groom-photo" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                      </div>
+                      <Separator />
+                      <FormField control={form.control} name="quote" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Nama Mempelai Wanita</FormLabel>
-                          <FormControl><Input placeholder="Nama panggilan" data-testid="input-bride-name" {...field} /></FormControl>
+                          <FormLabel>Kutipan / Quote</FormLabel>
+                          <FormControl><Textarea placeholder="Dan di antara tanda-tanda kekuasaan-Nya..." data-testid="input-quote" {...field} /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )} />
-                      <FormField control={form.control} name="groomName" render={({ field }) => (
+                      <FormField control={form.control} name="quoteAuthor" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Nama Mempelai Pria</FormLabel>
-                          <FormControl><Input placeholder="Nama panggilan" data-testid="input-groom-name" {...field} /></FormControl>
+                          <FormLabel>Sumber Quote</FormLabel>
+                          <FormControl><Input placeholder="QS. Ar-Rum: 21" data-testid="input-quote-author" {...field} /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )} />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <FormField control={form.control} name="bridePhoto" render={({ field }) => (
+                      <Separator />
+                      <FormField control={form.control} name="slug" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Foto Mempelai Wanita (URL)</FormLabel>
-                          <FormControl><Input placeholder="https://..." data-testid="input-bride-photo" {...field} /></FormControl>
+                          <FormLabel>URL Undangan (slug)</FormLabel>
+                          <FormControl><Input placeholder="nama-pasangan" data-testid="input-slug" {...field} /></FormControl>
+                          <FormDescription>Dikosongkan = otomatis dari nama pasangan</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )} />
-                      <FormField control={form.control} name="groomPhoto" render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Foto Mempelai Pria (URL)</FormLabel>
-                          <FormControl><Input placeholder="https://..." data-testid="input-groom-photo" {...field} /></FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                    </div>
-                    <Separator />
-                    <FormField control={form.control} name="quote" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Kutipan / Quote</FormLabel>
-                        <FormControl><Textarea placeholder="Dan di antara tanda-tanda kekuasaan-Nya..." data-testid="input-quote" {...field} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="quoteAuthor" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Sumber Quote</FormLabel>
-                        <FormControl><Input placeholder="QS. Ar-Rum: 21" data-testid="input-quote-author" {...field} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <Separator />
-                    <FormField control={form.control} name="slug" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>URL Undangan (slug)</FormLabel>
-                        <FormControl><Input placeholder="nama-pasangan" data-testid="input-slug" {...field} /></FormControl>
-                        <FormDescription>Dikosongkan = otomatis dari nama pasangan</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Save The Date</CardTitle>
+                      <CardDescription>Aktifkan halaman pemberitahuan singkat sebelum undangan penuh dipublikasikan</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <FormField
+                        control={form.control}
+                        name="saveTheDateEnabled"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                            <div className="space-y-0.5">
+                              <FormLabel className="text-base">
+                                Aktifkan mode Save The Date
+                              </FormLabel>
+                              <FormDescription>
+                                Tampilkan halaman singkat sebelum undangan penuh dipublikasikan
+                              </FormDescription>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                data-testid="switch-save-the-date"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    </CardContent>
+                  </Card>
+                </div>
               </TabsContent>
 
               {/* Events */}
@@ -534,6 +766,13 @@ export default function InvitationEditor() {
                           <FormMessage />
                         </FormItem>
                       )} />
+                      <FormField control={form.control} name="akadMapsUrl" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Link Google Maps Akad</FormLabel>
+                          <FormControl><Input placeholder="https://maps.google.com/..." data-testid="input-akad-maps-url" {...field} /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
                     </CardContent>
                   </Card>
 
@@ -567,6 +806,13 @@ export default function InvitationEditor() {
                         <FormItem>
                           <FormLabel>Alamat</FormLabel>
                           <FormControl><Input placeholder="Jl. Raya No. 100" data-testid="input-reception-address" {...field} /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
+                      <FormField control={form.control} name="receptionMapsUrl" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Link Google Maps Resepsi</FormLabel>
+                          <FormControl><Input placeholder="https://maps.google.com/..." data-testid="input-reception-maps-url" {...field} /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )} />
@@ -674,10 +920,34 @@ export default function InvitationEditor() {
                           <FormMessage />
                         </FormItem>
                       )} />
+                      <FormField control={form.control} name="musicLabel" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Label Lagu (opsional)</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Contoh: Ed Sheeran - Perfect"
+                              data-testid="input-music-label"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
                     </CardContent>
                   </Card>
                 </div>
               </TabsContent>
+
+              {/* Love Story */}
+              {currentInvId && (
+                <TabsContent value="love-story">
+                  <Card>
+                    <CardContent className="p-6">
+                      <LoveStoryManager invitationId={currentInvId} />
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              )}
 
               {/* Gallery */}
               {currentInvId && (

@@ -7,9 +7,14 @@ import {
   insertUserSchema, insertInvitationSchema, insertRsvpSchema, insertGuestMessageSchema,
   insertDigitalGiftSchema, insertThemeSchema, insertThemeBlockSchema, insertThemeReviewSchema,
   insertGuestCheckinSchema, insertMusicTrackSchema, insertUserTemplateSchema,
+  insertGuestSchema, insertLoveStoryItemSchema, insertCouponSchema, insertGiftConfirmationSchema,
+  insertMediaAssetSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import slugify from "slugify";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
@@ -160,11 +165,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const ip = (req.headers["x-forwarded-for"] as string)?.split(",")[0] || req.ip || "";
       await storage.trackInvitationView(inv.id, ip, getDeviceType(ua));
 
-      const [rsvp, messages, gifts, gallery] = await Promise.all([
+      const [rsvp, messages, gifts, gallery, loveStory] = await Promise.all([
         storage.getRsvpByInvitation(inv.id),
         storage.getMessagesByInvitation(inv.id),
         storage.getGiftsByInvitation(inv.id),
         storage.getGalleryByInvitation(inv.id),
+        storage.getLoveStoryItems(inv.id),
       ]);
       let theme = null;
       let blocks: any[] = [];
@@ -178,7 +184,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         theme = await storage.getTheme(inv.themeId);
         if (theme) blocks = await storage.getThemeBlocks(inv.themeId);
       }
-      res.json({ invitation: inv, rsvp, messages, gifts, gallery, theme, blocks, userTemplate, userTemplateSections });
+      // Check subscription for watermark
+      const activeSub = await storage.getActiveSubscription(inv.userId);
+      const showWatermark = !activeSub;
+      res.json({ invitation: inv, rsvp, messages, gifts, gallery, loveStory, theme, blocks, userTemplate, userTemplateSections, showWatermark });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }
@@ -186,6 +195,74 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.get("/api/public/invite/:slug", handlePublicInvite);
   app.get("/api/public/invitation/:slug", handlePublicInvite);
+
+  // ─── RSVP ─────────────────────────────────────────────────────────────────
+  app.get("/api/invitations/:id/guests", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      res.json(await storage.getGuestsByInvitation(req.params.id));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.get("/api/invitations/:id/guest-stats", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      res.json(await storage.getGuestStats(req.params.id));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/invitations/:id/guests", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      const data = insertGuestSchema.parse({ ...req.body, invitationId: req.params.id });
+      res.json(await storage.createGuest(data));
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.put("/api/invitations/:id/guests/:guestId", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      const guest = await storage.getGuestById(req.params.guestId);
+      if (!guest || guest.invitationId !== req.params.id) return res.status(404).json({ message: "Guest not found" });
+      res.json(await storage.updateGuest(req.params.guestId, req.body));
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.delete("/api/invitations/:id/guests/:guestId", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      const guest = await storage.getGuestById(req.params.guestId);
+      if (!guest || guest.invitationId !== req.params.id) return res.status(404).json({ message: "Guest not found" });
+      await storage.deleteGuest(req.params.guestId);
+      res.json({ message: "Deleted" });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/guests/checkin-public", async (req, res) => {
+    try {
+      const { token } = req.body;
+      if (!token) return res.status(400).json({ message: "Token is required" });
+      const guest = await storage.getGuestByToken(token);
+      if (!guest) return res.status(404).json({ message: "Tamu tidak ditemukan" });
+      if (guest.checkedIn) return res.status(400).json({ message: "Tamu sudah check-in sebelumnya" });
+      const updated = await storage.checkInGuest(guest.id);
+      res.json({ success: true, guest: updated });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.get("/api/invitations/:id/checkins", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      const checkins = await storage.getCheckinsByInvitation(req.params.id);
+      res.json(checkins);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
 
   // ─── RSVP ─────────────────────────────────────────────────────────────────
   app.get("/api/invitations/:id/rsvp", requireAuth, async (req, res) => {
@@ -440,6 +517,48 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   // ─── ADMIN ────────────────────────────────────────────────────────────────
+  app.get("/api/admin/coupons", requireAdmin, async (req, res) => {
+    try {
+      res.json(await storage.getCoupons());
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/admin/coupons", requireAdmin, async (req, res) => {
+    try {
+      const data = insertCouponSchema.parse(req.body);
+      res.json(await storage.createCoupon(data));
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/admin/coupons/:id", requireAdmin, async (req, res) => {
+    try {
+      res.json(await storage.updateCoupon(req.params.id, req.body));
+    } catch (err: any) {
+      res.status(400).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/admin/coupons/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteCoupon(req.params.id);
+      res.json({ message: "Deleted" });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/admin/referrals", requireAdmin, async (req, res) => {
+    try {
+      res.json(await storage.getAllReferralCodes());
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   app.get("/api/admin/users", requireAdmin, async (req, res) => {
     try {
       const allUsers = await storage.getAllUsers();
@@ -816,6 +935,282 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get("/api/invitations/:id/share-stats", requireAuth, async (req, res) => {
     try { res.json(await storage.getShareStatsByInvitation(req.params.id)); }
     catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── MEDIA UPLOAD ─────────────────────────────────────────────────────────
+  const uploadsDir = path.join(process.cwd(), "public", "uploads");
+  if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+
+  const upload = multer({
+    storage: multer.diskStorage({
+      destination: (req, file, cb) => {
+        const userId = (req.user as any)?.id || "anonymous";
+        const userDir = path.join(uploadsDir, userId);
+        if (!fs.existsSync(userDir)) fs.mkdirSync(userDir, { recursive: true });
+        cb(null, userDir);
+      },
+      filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname);
+        const name = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}${ext}`;
+        cb(null, name);
+      },
+    }),
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+    fileFilter: (req, file, cb) => {
+      const allowed = ["image/jpeg", "image/png", "image/gif", "image/webp", "audio/mpeg", "audio/mp3", "audio/wav", "audio/ogg"];
+      if (allowed.includes(file.mimetype)) cb(null, true);
+      else cb(new Error("Tipe file tidak didukung"));
+    },
+  });
+
+  app.post("/api/media/upload", requireAuth, upload.single("file"), async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ message: "Tidak ada file yang diunggah" });
+      const userId = (req.user as any).id;
+      const fileType = req.file.mimetype.startsWith("image/") ? "image" : "audio";
+      const fileUrl = `/uploads/${userId}/${req.file.filename}`;
+      const asset = await storage.createMediaAsset({
+        userId,
+        filename: req.file.filename,
+        originalName: req.file.originalname,
+        fileUrl,
+        fileType,
+        fileSize: req.file.size,
+        mimeType: req.file.mimetype,
+      });
+      res.json(asset);
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.get("/api/media", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.user as any).id;
+      res.json(await storage.getMediaAssets(userId));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.delete("/api/media/:id", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.user as any).id;
+      const asset = await storage.getMediaAssetById(req.params.id);
+      if (!asset || asset.userId !== userId) return res.status(403).json({ message: "Forbidden" });
+      // Delete file from disk
+      const filePath = path.join(process.cwd(), "public", asset.fileUrl);
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      await storage.deleteMediaAsset(req.params.id);
+      res.json({ success: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── GUESTS ───────────────────────────────────────────────────────────────
+  app.get("/api/invitations/:id/guests", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      res.json(await storage.getGuestsByInvitation(req.params.id));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/invitations/:id/guests", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      const data = insertGuestSchema.parse({ ...req.body, invitationId: req.params.id });
+      res.json(await storage.createGuest(data));
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.put("/api/invitations/:id/guests/:guestId", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      res.json(await storage.updateGuest(req.params.guestId, req.body));
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.delete("/api/invitations/:id/guests/:guestId", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      await storage.deleteGuest(req.params.guestId);
+      res.json({ success: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.get("/api/invitations/:id/guest-stats", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      res.json(await storage.getGuestStats(req.params.id));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/guests/:guestId/checkin", requireAuth, async (req, res) => {
+    try {
+      const guest = await storage.getGuestById(req.params.guestId);
+      if (!guest) return res.status(404).json({ message: "Tamu tidak ditemukan" });
+      const inv = await storage.getInvitation(guest.invitationId);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      res.json(await storage.checkInGuest(req.params.guestId));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/guests/checkin-public", async (req, res) => {
+    try {
+      const { token } = req.body;
+      if (!token) return res.status(400).json({ message: "Token diperlukan" });
+      const guest = await storage.getGuestByToken(token);
+      if (!guest) return res.status(404).json({ message: "Tamu tidak ditemukan" });
+      res.json(await storage.checkInGuest(guest.id));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.get("/api/public/guest/:token", async (req, res) => {
+    try {
+      const guest = await storage.getGuestByToken(req.params.token);
+      if (!guest) return res.status(404).json({ message: "Tamu tidak ditemukan" });
+      res.json({ name: guest.name, guestCount: guest.guestCount, category: guest.category });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── LOVE STORY ───────────────────────────────────────────────────────────
+  app.get("/api/invitations/:id/love-story", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      res.json(await storage.getLoveStoryItems(req.params.id));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/invitations/:id/love-story", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      const data = insertLoveStoryItemSchema.parse({ ...req.body, invitationId: req.params.id });
+      res.json(await storage.createLoveStoryItem(data));
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.put("/api/invitations/:id/love-story/:itemId", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      res.json(await storage.updateLoveStoryItem(req.params.itemId, req.body));
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.delete("/api/invitations/:id/love-story/:itemId", requireAuth, async (req, res) => {
+    try {
+      const inv = await storage.getInvitation(req.params.id);
+      if (!inv || inv.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      await storage.deleteLoveStoryItem(req.params.itemId);
+      res.json({ success: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── MEDIA ASSETS ────────────────────────────────────────────────────────────
+  const uploadDir = path.join(process.cwd(), "public", "uploads");
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+
+  const storageMulter = multer.diskStorage({
+    destination: uploadDir,
+    filename: (req, file, cb) => {
+      const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+      cb(null, uniqueSuffix + path.extname(file.originalname));
+    }
+  });
+
+  const mediaUpload = multer({
+    storage: storageMulter,
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  });
+
+  app.get("/api/media", requireAuth, async (req, res) => {
+    try {
+      res.json(await storage.getMediaAssets((req.user as any).id));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/media/upload", requireAuth, mediaUpload.single("file"), async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ message: "File required" });
+      const fileType = req.file.mimetype.startsWith("image/") ? "image" : "audio";
+      const asset = await storage.createMediaAsset({
+        userId: (req.user as any).id,
+        filename: req.file.filename,
+        originalName: req.file.originalname,
+        fileUrl: `/uploads/${req.file.filename}`,
+        fileType,
+        fileSize: req.file.size,
+        mimeType: req.file.mimetype,
+      });
+      res.json(asset);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.delete("/api/media/:id", requireAuth, async (req, res) => {
+    try {
+      const asset = await storage.getMediaAssetById(req.params.id);
+      if (!asset || asset.userId !== (req.user as any).id) return res.status(403).json({ message: "Forbidden" });
+      
+      const filePath = path.join(process.cwd(), "public", asset.fileUrl);
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+      
+      await storage.deleteMediaAsset(req.params.id);
+      res.json({ message: "Deleted" });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── CUSTOM DOMAINS ──────────────────────────────────────────────────────
+  app.get("/api/domain", requireAuth, async (req, res) => {
+    try {
+      const cd = await storage.getCustomDomain((req.user as any).id);
+      res.json(cd || null);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/domain", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.user as any).id;
+      const { domain } = req.body;
+      if (!domain) return res.status(400).json({ message: "Domain is required" });
+
+      const existing = await storage.getCustomDomain(userId);
+      if (existing) {
+        const updated = await storage.updateCustomDomain(userId, { domain, status: "pending" });
+        res.json(updated);
+      } else {
+        const created = await storage.createCustomDomain({ userId, domain, status: "pending" });
+        res.json(created);
+      }
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/admin/domains", requireAdmin, async (req, res) => {
+    try {
+      res.json(await storage.getAllCustomDomains());
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/admin/domains/:id/status", requireAdmin, async (req, res) => {
+    try {
+      const { status, adminNotes } = req.body;
+      const updated = await storage.updateCustomDomainStatus(req.params.id, status, adminNotes);
+      if (!updated) return res.status(404).json({ message: "Not found" });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
   });
 
   return httpServer;
