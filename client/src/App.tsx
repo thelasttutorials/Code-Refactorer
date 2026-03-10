@@ -17,6 +17,9 @@ import AdminInvitations from "@/pages/admin-invitations";
 import AdminThemes from "@/pages/admin-themes";
 import AdminThemeBuilder from "@/pages/admin-theme-builder";
 import AdminSettings from "@/pages/admin-settings";
+import ThemesListing from "@/pages/themes-listing";
+import ThemeDetail from "@/pages/theme-detail";
+import ThemePreview from "@/pages/theme-preview";
 
 function ProtectedRoute({ component: Component, adminOnly = false }: { component: React.ComponentType; adminOnly?: boolean }) {
   const { user, isLoading } = useAuth();
@@ -39,13 +42,23 @@ function Router() {
       <Route path="/" component={Landing} />
       <Route path="/login"><PublicOnlyRoute component={Login} /></Route>
       <Route path="/register"><PublicOnlyRoute component={Register} /></Route>
-      <Route path="/invite/:slug" component={PublicInvitation} />
 
+      {/* Public invitation — both /invite/ (legacy) and /invitation/ (new) */}
+      <Route path="/invite/:slug" component={PublicInvitation} />
+      <Route path="/invitation/:slug" component={PublicInvitation} />
+
+      {/* Public themes */}
+      <Route path="/themes" component={ThemesListing} />
+      <Route path="/themes/:slug/preview" component={ThemePreview} />
+      <Route path="/themes/:slug" component={ThemeDetail} />
+
+      {/* Dashboard */}
       <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
       <Route path="/dashboard/invitations"><ProtectedRoute component={Dashboard} /></Route>
       <Route path="/dashboard/invitations/new"><ProtectedRoute component={InvitationEditor} /></Route>
       <Route path="/dashboard/invitations/:id/edit"><ProtectedRoute component={InvitationEditor} /></Route>
 
+      {/* Admin */}
       <Route path="/admin"><ProtectedRoute component={AdminDashboard} adminOnly /></Route>
       <Route path="/admin/users"><ProtectedRoute component={AdminUsers} adminOnly /></Route>
       <Route path="/admin/invitations"><ProtectedRoute component={AdminInvitations} adminOnly /></Route>

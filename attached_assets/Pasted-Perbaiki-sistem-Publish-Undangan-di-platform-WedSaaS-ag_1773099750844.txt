@@ -1,0 +1,290 @@
+Perbaiki sistem "Publish Undangan" di platform WedSaaS agar undangan yang sudah dipublish benar-benar bisa dibuka dan digunakan oleh tamu.
+
+Saat ini masalah yang terjadi:
+- Undangan sudah dipublish tetapi link tidak bisa dibuka
+- Halaman undangan tidak muncul
+- Fitur RSVP, pesan tamu, galeri, dan lainnya belum aktif
+- Demo tema tidak bisa dilihat secara langsung
+
+Saya ingin sistem publish bekerja seperti produk SaaS undangan profesional.
+
+==================================================
+TUJUAN PERBAIKAN
+==================================================
+
+Setelah undangan dipublish, sistem harus:
+
+1. Membuat link undangan unik
+2. Menyimpan status publish di database
+3. Halaman undangan bisa dibuka oleh siapa saja
+4. Semua fitur undangan aktif
+5. Analytics mulai mencatat view
+6. RSVP bisa diisi tamu
+7. Pesan tamu bisa ditulis
+8. Gift registry bisa dilihat
+9. Galeri bisa dilihat
+10. Tema undangan tampil sesuai theme yang dipilih
+
+==================================================
+FLOW PUBLISH UNDANGAN
+==================================================
+
+Saat user klik tombol "Publish Undangan":
+
+1. Update field status di database
+status = "PUBLISHED"
+
+2. Generate slug unik jika belum ada
+
+Contoh slug:
+ahmad-sari-2025
+
+3. Simpan URL undangan
+
+Contoh URL:
+https://wedsaas.com/invitation/ahmad-sari-2025
+
+atau jika multi tenant:
+
+https://ahmad-sari.wedsaas.com
+
+4. Simpan waktu publish
+
+publishedAt = current timestamp
+
+==================================================
+DATABASE FIELD WAJIB
+==================================================
+
+Invitation:
+
+- id
+- userId
+- brideName
+- groomName
+- slug
+- themeId
+- eventDate
+- location
+- coverImage
+- description
+- status
+- publishedAt
+- createdAt
+- updatedAt
+
+Status enum:
+
+DRAFT
+PUBLISHED
+EXPIRED
+ARCHIVED
+
+==================================================
+ROUTE UNDANGAN PUBLIC
+==================================================
+
+Buat route public:
+
+/invitation/[slug]
+
+Route ini harus:
+
+1. mengambil data undangan dari database
+2. memastikan status = PUBLISHED
+3. jika tidak ditemukan → tampilkan 404
+4. jika status bukan PUBLISHED → tampilkan halaman private
+
+==================================================
+FITUR YANG HARUS AKTIF DI HALAMAN UNDANGAN
+==================================================
+
+Setelah undangan dibuka oleh tamu, halaman harus menampilkan:
+
+1. Cover pasangan
+2. Nama mempelai
+3. Countdown timer
+4. Love story
+5. Jadwal acara
+6. Lokasi acara (Google Maps)
+7. Galeri foto
+8. RSVP form
+9. Pesan tamu
+10. Gift registry
+11. Tombol share
+12. Musik background (optional)
+
+==================================================
+FITUR RSVP HARUS BERFUNGSI
+==================================================
+
+Tamu harus bisa:
+
+- isi nama
+- pilih hadir / tidak hadir
+- jumlah tamu
+- tulis pesan
+
+Data disimpan ke tabel:
+
+RSVP
+
+Field:
+
+- id
+- invitationId
+- guestName
+- attendanceStatus
+- guestCount
+- message
+- createdAt
+
+==================================================
+FITUR PESAN TAMU
+==================================================
+
+Guest message system:
+
+GuestMessage
+
+- id
+- invitationId
+- guestName
+- message
+- createdAt
+
+Pesan muncul realtime atau refresh.
+
+==================================================
+ANALYTICS VIEW TRACKING
+==================================================
+
+Saat undangan dibuka:
+
+Simpan data ke tabel:
+
+InvitationView
+
+- id
+- invitationId
+- ipAddress
+- device
+- createdAt
+
+Dashboard user menampilkan:
+
+- total views
+- views per hari
+- device stats
+
+==================================================
+PERBAIKI PREVIEW DEMO
+==================================================
+
+Jika user klik:
+
+Preview Undangan
+
+harus membuka halaman:
+
+/preview/[invitationId]
+
+Preview menampilkan undangan seperti live tetapi tanpa mencatat analytics.
+
+==================================================
+PERBAIKI TOMBOL SHARE
+==================================================
+
+Tambahkan tombol share:
+
+WhatsApp
+Telegram
+Copy link
+
+Share link harus menggunakan URL undangan yang sudah dipublish.
+
+==================================================
+PERBAIKI ERROR YANG MUNGKIN TERJADI
+==================================================
+
+Pastikan sistem menangani error berikut:
+
+1. slug tidak ditemukan
+→ tampilkan halaman 404
+
+2. undangan belum publish
+→ tampilkan pesan:
+"Undangan belum dipublish"
+
+3. database error
+→ tampilkan fallback UI
+
+==================================================
+VALIDASI PUBLISH
+==================================================
+
+Sebelum publish, cek:
+
+- brideName tidak kosong
+- groomName tidak kosong
+- eventDate ada
+- theme sudah dipilih
+- minimal 1 section builder ada
+
+Jika tidak valid → tampilkan error.
+
+==================================================
+UPDATE DASHBOARD USER
+==================================================
+
+Di dashboard user tampilkan:
+
+Invitation status:
+
+Draft
+Published
+Expired
+
+Tambahkan tombol:
+
+Preview
+Edit
+Publish
+Copy Link
+Share
+
+==================================================
+HASIL AKHIR YANG DIINGINKAN
+==================================================
+
+Setelah perbaikan:
+
+1. User klik Publish
+2. Link undangan dibuat
+3. Link bisa dibuka publik
+4. Halaman undangan tampil lengkap
+5. RSVP bisa diisi
+6. Pesan tamu bisa ditulis
+7. Analytics view tercatat
+8. Tema tampil sesuai pilihan
+9. Share link berfungsi
+10. Preview demo juga bisa dilihat
+
+==================================================
+CHECKLIST FINAL
+==================================================
+
+Sebelum selesai, cek:
+
+- publish update database
+- slug unik
+- route /invitation/[slug] berjalan
+- halaman undangan tidak blank
+- RSVP submit berhasil
+- guest message berhasil
+- analytics view tersimpan
+- preview mode bekerja
+- share link benar
+- halaman responsif mobile
+
+Perbaiki semua bug sampai fitur publish benar-benar bisa digunakan untuk mengirim undangan ke tamu.

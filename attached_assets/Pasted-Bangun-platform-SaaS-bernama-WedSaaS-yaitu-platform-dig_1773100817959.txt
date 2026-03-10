@@ -1,0 +1,416 @@
+Bangun platform SaaS bernama WedSaaS, yaitu platform digital wedding ecosystem yang memungkinkan pasangan mengelola seluruh kebutuhan pernikahan dalam satu sistem.
+
+Platform ini bukan hanya undangan digital, tetapi wedding platform lengkap seperti startup.
+
+Gunakan stack modern:
+
+Next.js App Router
+TypeScript
+TailwindCSS
+shadcn/ui
+Prisma ORM
+PostgreSQL
+NextAuth/Auth.js
+Zod validation
+TanStack Query
+TanStack Table
+Recharts
+Framer Motion
+
+Platform harus production-ready, scalable, dan modular.
+
+================================================
+CORE PRODUCT
+================================================
+
+WedSaaS harus menyediakan:
+
+1. Wedding invitation builder
+2. RSVP management
+3. Guest message system
+4. Gift registry
+5. Wedding website builder
+6. Theme marketplace
+7. Vendor marketplace
+8. Wedding planning tools
+9. Analytics dashboard
+10. Multi tenant SaaS system
+
+================================================
+INVITATION BUILDER
+================================================
+
+Buat invitation builder drag and drop.
+
+Section builder:
+
+Hero
+Love Story
+Countdown
+Event Schedule
+Gallery
+RSVP Form
+Guest Message
+Gift Registry
+Google Maps
+Livestream
+Footer
+
+Fitur builder:
+
+drag drop section
+inline text editing
+color picker
+font selector
+background editor
+preview mode
+autosave layout
+
+Layout disimpan sebagai JSON.
+
+================================================
+RSVP SYSTEM
+================================================
+
+Guest bisa RSVP.
+
+Status:
+
+Hadir
+Tidak hadir
+Mungkin
+
+Field:
+
+guestName
+phone
+attendance
+guestCount
+message
+
+RSVP analytics harus tersedia.
+
+================================================
+QR GUEST CHECK-IN
+================================================
+
+Setiap tamu memiliki QR code.
+
+Saat datang ke acara:
+
+scan QR → check-in.
+
+Dashboard menampilkan tamu yang hadir.
+
+================================================
+WEDDING MUSIC SYSTEM
+================================================
+
+Tambahkan background music.
+
+Support:
+
+YouTube
+Spotify
+MP3 upload
+Admin music library
+
+Music player:
+
+autoplay
+loop
+volume control
+play pause
+
+================================================
+THEME MARKETPLACE
+================================================
+
+Designer dapat menjual tema undangan.
+
+Theme store features:
+
+theme preview
+theme purchase
+rating
+review
+
+================================================
+VENDOR MARKETPLACE
+================================================
+
+Vendor dapat mendaftar.
+
+Kategori vendor:
+
+photographer
+videographer
+makeup artist
+venue
+catering
+decorator
+music band
+
+Vendor profile:
+
+name
+location
+portfolio
+pricing
+rating
+
+User dapat booking vendor.
+
+================================================
+WEDDING PLANNER TOOLS
+================================================
+
+Tambahkan wedding planning tools.
+
+Tools:
+
+Wedding checklist
+Wedding timeline planner
+Budget planner
+Guest seating planner
+Vendor booking manager
+
+================================================
+WEDDING BUDGET MANAGER
+================================================
+
+User bisa mengelola budget pernikahan.
+
+BudgetCategory
+
+venue
+catering
+decor
+photography
+makeup
+music
+
+Track:
+
+planned budget
+actual spending
+
+================================================
+SEATING PLANNER
+================================================
+
+User dapat mengatur tempat duduk tamu.
+
+Fitur:
+
+drag and drop seating table
+assign guest to table
+
+================================================
+WEDDING TIMELINE
+================================================
+
+User dapat membuat timeline acara.
+
+TimelineEvent
+
+ceremony
+reception
+photo session
+dinner
+
+================================================
+AI FEATURES
+================================================
+
+Tambahkan AI tools:
+
+AI love story generator
+AI invitation text generator
+AI wedding speech generator
+AI caption generator
+
+================================================
+ANALYTICS
+================================================
+
+Analytics dashboard:
+
+invitation views
+RSVP conversion
+share tracking
+device stats
+top invitation
+
+================================================
+SHARE TRACKING
+================================================
+
+Track link share.
+
+Source:
+
+WhatsApp
+Instagram
+Telegram
+Facebook
+
+================================================
+MEDIA MANAGER
+================================================
+
+User dapat upload media.
+
+Digunakan untuk:
+
+gallery
+cover image
+theme assets
+
+================================================
+PAYMENT SYSTEM
+================================================
+
+Integrasi payment gateway.
+
+Midtrans / Stripe.
+
+Payment for:
+
+premium plan
+theme purchase
+vendor booking
+
+================================================
+AFFILIATE SYSTEM
+================================================
+
+User dapat referral.
+
+Referral system:
+
+affiliate link
+earn commission
+
+================================================
+SUBDOMAIN SYSTEM
+================================================
+
+User mendapatkan subdomain.
+
+example:
+
+rina-dimas.wedsaas.com
+
+================================================
+MULTI LANGUAGE
+================================================
+
+Support:
+
+Indonesian
+English
+
+================================================
+ADMIN PANEL
+================================================
+
+Admin panel lengkap.
+
+Menu:
+
+Dashboard
+Users
+Invitations
+Themes
+Theme marketplace
+Vendor marketplace
+Payments
+Analytics
+Media
+Settings
+
+================================================
+NOTIFICATION SYSTEM
+================================================
+
+Tambahkan:
+
+Toast notifications
+Notification center
+Email notifications
+
+================================================
+EMAIL SYSTEM
+================================================
+
+Send email when:
+
+RSVP received
+Payment success
+Guest message received
+
+================================================
+SECURITY
+================================================
+
+Gunakan:
+
+password hashing bcrypt
+role based access
+protected routes
+input validation
+
+================================================
+DATABASE MODELS
+================================================
+
+Buat model berikut:
+
+User
+Admin
+Invitation
+InvitationSection
+RSVP
+GuestMessage
+GiftRegistry
+Theme
+ThemeMarketplace
+ThemePurchase
+Vendor
+VendorBooking
+BudgetCategory
+BudgetTransaction
+TimelineEvent
+SeatingTable
+SeatingGuest
+MusicTrack
+Notification
+ActivityLog
+Media
+PaymentTransaction
+AffiliateLink
+AffiliateReferral
+
+================================================
+OUTPUT YANG DIINGINKAN
+================================================
+
+Tampilkan:
+
+1. struktur folder project
+2. prisma schema lengkap
+3. migration
+4. seed data
+5. auth setup
+6. invitation builder
+7. music system
+8. vendor marketplace
+9. planner tools
+10. analytics dashboard
+11. payment integration structure
+12. theme marketplace
+13. affiliate system
+14. admin panel
+15. README setup
+16. GitHub ready repo

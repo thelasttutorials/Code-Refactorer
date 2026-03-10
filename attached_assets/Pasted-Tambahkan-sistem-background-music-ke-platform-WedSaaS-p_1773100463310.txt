@@ -1,0 +1,291 @@
+Tambahkan sistem background music ke platform WedSaaS (platform undangan pernikahan digital).
+
+Fitur ini memungkinkan setiap undangan memiliki musik latar yang bisa dipilih oleh user dari:
+
+- Library audio yang diupload admin
+- Link YouTube
+- Link Spotify
+- Audio file custom (mp3)
+
+Musik harus otomatis diputar ketika undangan dibuka.
+
+==================================================
+TUJUAN FITUR
+==================================================
+
+Ketika tamu membuka undangan digital:
+
+- musik romantis langsung diputar
+- ada tombol play/pause
+- ada kontrol volume
+- musik bisa diganti oleh pemilik undangan
+- admin bisa mengelola library musik
+
+==================================================
+DATABASE SCHEMA
+==================================================
+
+Tambahkan model berikut:
+
+MusicTrack
+- id
+- title
+- artist
+- sourceType
+- audioUrl
+- youtubeUrl optional
+- spotifyUrl optional
+- thumbnail optional
+- duration optional
+- isActive
+- createdAt
+
+Enum MusicSourceType
+- UPLOAD
+- YOUTUBE
+- SPOTIFY
+
+Invitation tambahkan field:
+
+- musicTrackId optional
+- customMusicUrl optional
+- musicAutoplay boolean
+- musicVolume default 0.5
+
+==================================================
+ADMIN PANEL – MUSIC LIBRARY
+==================================================
+
+Tambahkan menu baru di admin panel:
+
+/admin/music
+
+Fitur:
+
+- upload audio
+- tambah musik YouTube
+- tambah musik Spotify
+- edit musik
+- hapus musik
+- aktif/nonaktif
+- preview music
+
+Field form:
+
+Title
+Artist
+Source Type
+Audio Upload (mp3)
+YouTube URL
+Spotify URL
+Thumbnail
+
+Preview player untuk admin.
+
+==================================================
+USER DASHBOARD – PILIH MUSIK UNDANGAN
+==================================================
+
+Di halaman edit undangan:
+
+/dashboard/invitations/[id]/edit
+
+Tambahkan section:
+
+Background Music
+
+User bisa:
+
+1. pilih dari music library
+2. masukkan YouTube URL
+3. masukkan Spotify URL
+4. upload mp3 sendiri
+
+Field:
+
+Music Source
+
+- Library
+- YouTube
+- Spotify
+- Upload
+
+Jika library:
+
+dropdown pilih musik.
+
+Jika YouTube:
+
+paste URL.
+
+Jika Spotify:
+
+paste URL.
+
+Jika upload:
+
+upload mp3.
+
+==================================================
+AUDIO PLAYER DI HALAMAN UNDANGAN
+==================================================
+
+Saat tamu membuka undangan:
+
+tampilkan floating music player.
+
+Fitur player:
+
+- play/pause
+- volume
+- progress
+- autoplay
+- loop
+
+UI player kecil elegant.
+
+Posisi:
+
+pojok kanan bawah.
+
+==================================================
+YOUTUBE AUDIO SUPPORT
+==================================================
+
+Jika user menggunakan YouTube:
+
+extract video ID.
+
+gunakan iframe YouTube embed dengan autoplay dan hidden video.
+
+Contoh:
+
+https://www.youtube.com/embed/{videoId}?autoplay=1&mute=0
+
+==================================================
+SPOTIFY AUDIO SUPPORT
+==================================================
+
+Jika user menggunakan Spotify:
+
+gunakan embed player Spotify.
+
+Contoh:
+
+https://open.spotify.com/embed/track/{trackId}
+
+==================================================
+UPLOAD AUDIO SUPPORT
+==================================================
+
+Jika user upload audio:
+
+- simpan file mp3
+- simpan URL di database
+- gunakan HTML5 audio player
+
+==================================================
+AUDIO AUTOPLAY SYSTEM
+==================================================
+
+Browser biasanya memblok autoplay.
+
+Solusi:
+
+ketika halaman undangan dibuka:
+
+tampilkan tombol:
+
+"Tap untuk membuka undangan"
+
+setelah klik:
+
+- mulai audio
+- tampilkan undangan
+
+==================================================
+AUDIO CONTROL UI
+==================================================
+
+Buat komponen:
+
+MusicPlayer
+
+fitur:
+
+- toggle play
+- toggle mute
+- progress bar
+- volume slider
+
+Gunakan:
+
+React audio API.
+
+==================================================
+BUILDER SUPPORT
+==================================================
+
+Jika menggunakan invitation builder:
+
+tambahkan opsi:
+
+Background Music.
+
+==================================================
+ANALYTICS
+==================================================
+
+Tambahkan tracking:
+
+berapa kali musik diputar.
+
+Model:
+
+MusicPlayLog
+
+- id
+- invitationId
+- musicTrackId
+- playedAt
+
+==================================================
+UI/UX
+==================================================
+
+Player harus:
+
+- elegant
+- minimal
+- romantic style
+
+Gunakan:
+
+Framer Motion animation.
+
+==================================================
+ADMIN STATISTICS
+==================================================
+
+Admin bisa melihat:
+
+Most used music tracks.
+
+==================================================
+OUTPUT YANG DIINGINKAN
+==================================================
+
+Berikan:
+
+1. Prisma schema update
+2. Admin music library CRUD
+3. User music selection UI
+4. Audio player component
+5. YouTube embed handler
+6. Spotify embed handler
+7. Audio upload handler
+8. Invitation page music integration
+9. Autoplay interaction logic
+10. Analytics tracking
+
+Semua fitur harus benar-benar berjalan dan tersambung database.

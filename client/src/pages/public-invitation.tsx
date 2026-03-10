@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Heart, MapPin, Calendar, Clock, Music, Music2, ChevronDown, Copy, CheckCircle, Send, User, Users
+  Heart, MapPin, Calendar, Clock, Music, Music2, ChevronDown, Copy, CheckCircle, Send, User, Users, Share2, X
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -118,17 +118,22 @@ const messageSchema = z.object({
 });
 
 export default function PublicInvitation() {
-  const [, params] = useRoute("/invite/:slug");
-  const slug = params?.slug;
+  const [, paramsInvite] = useRoute("/invite/:slug");
+  const [, paramsInvitation] = useRoute("/invitation/:slug");
+  const slug = paramsInvite?.slug || paramsInvitation?.slug;
   const { toast } = useToast();
   const [rsvpSent, setRsvpSent] = useState(false);
   const [msgSent, setMsgSent] = useState(false);
   const [copiedGift, setCopiedGift] = useState<string | null>(null);
   const [isOpened, setIsOpened] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const { data, isLoading, isError } = useQuery<PublicData>({
-    queryKey: ["/api/public/invite", slug],
-    queryFn: () => fetch(`/api/public/invite/${slug}`).then(r => { if (!r.ok) throw new Error(); return r.json(); }),
+    queryKey: ["/api/public/invitation", slug],
+    queryFn: () => fetch(`/api/public/invitation/${slug}`).then(r => {
+      if (!r.ok) throw new Error();
+      return r.json();
+    }),
     enabled: !!slug,
   });
 
@@ -145,13 +150,13 @@ export default function PublicInvitation() {
   });
 
   const submitRsvp = useMutation({
-    mutationFn: (d: z.infer<typeof rsvpSchema>) => apiRequest("POST", `/api/public/invite/${slug}/rsvp`, d).then(r => r.json()),
+    mutationFn: (d: z.infer<typeof rsvpSchema>) => apiRequest("POST", `/api/public/invitation/${slug}/rsvp`, d).then(r => r.json()),
     onSuccess: () => { setRsvpSent(true); rsvpForm.reset(); toast({ title: "RSVP terkirim! Terima kasih." }); },
     onError: (err: Error) => toast({ title: "Gagal", description: err.message, variant: "destructive" }),
   });
 
   const submitMsg = useMutation({
-    mutationFn: (d: z.infer<typeof messageSchema>) => apiRequest("POST", `/api/public/invite/${slug}/messages`, d).then(r => r.json()),
+    mutationFn: (d: z.infer<typeof messageSchema>) => apiRequest("POST", `/api/public/invitation/${slug}/messages`, d).then(r => r.json()),
     onSuccess: () => { setMsgSent(true); msgForm.reset(); setTimeout(() => setMsgSent(false), 3000); toast({ title: "Ucapan terkirim!" }); },
     onError: (err: Error) => toast({ title: "Gagal", description: err.message, variant: "destructive" }),
   });
@@ -161,6 +166,33 @@ export default function PublicInvitation() {
     setCopiedGift(id);
     setTimeout(() => setCopiedGift(null), 2000);
     toast({ title: "Nomor disalin!" });
+  }
+
+  function shareInvitation() {
+    const url = `${window.location.origin}/invitation/${slug}`;
+    const groom = data?.invitation?.groomName || "";
+    const bride = data?.invitation?.brideName || "";
+    if (navigator.share) {
+      navigator.share({ title: `Undangan ${groom} & ${bride}`, url });
+    } else {
+      setShareOpen(prev => !prev);
+    }
+  }
+
+  function copyInvLink() {
+    const url = `${window.location.origin}/invitation/${slug}`;
+    navigator.clipboard.writeText(url);
+    toast({ title: "Link undangan disalin!" });
+    setShareOpen(false);
+  }
+
+  function shareWA() {
+    const url = `${window.location.origin}/invitation/${slug}`;
+    const groom = data?.invitation?.groomName || "";
+    const bride = data?.invitation?.brideName || "";
+    const text = `Anda mendapat undangan pernikahan dari ${groom} & ${bride}. Buka di: ${url}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+    setShareOpen(false);
   }
 
   if (isLoading) {
@@ -201,6 +233,50 @@ export default function PublicInvitation() {
   return (
     <div className="min-h-screen" style={{ backgroundColor: bgColor, color: textColor }}>
       {inv.musicUrl && <MusicPlayer musicUrl={inv.musicUrl} />}
+
+      {/* Floating Share Button */}
+      {isOpened && (
+        <div className="fixed bottom-6 left-6 z-50">
+          <AnimatePresence>
+            {shareOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 10, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.9 }}
+                className="mb-3 rounded-xl shadow-2xl overflow-hidden"
+                style={{ backgroundColor: bgColor, border: `1px solid ${primaryColor}30` }}
+              >
+                <button
+                  onClick={copyInvLink}
+                  className="w-full flex items-center gap-3 px-4 py-3 hover:opacity-80 transition-opacity border-b text-left"
+                  style={{ borderColor: `${primaryColor}20`, color: textColor }}
+                  data-testid="button-share-copy-link"
+                >
+                  <Copy className="w-4 h-4 opacity-60" />
+                  <span className="text-sm">Salin Link</span>
+                </button>
+                <button
+                  onClick={shareWA}
+                  className="w-full flex items-center gap-3 px-4 py-3 hover:opacity-80 transition-opacity text-left"
+                  style={{ color: textColor }}
+                  data-testid="button-share-whatsapp-public"
+                >
+                  <span className="text-base">💬</span>
+                  <span className="text-sm">WhatsApp</span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          <button
+            onClick={shareInvitation}
+            className="w-12 h-12 rounded-full shadow-xl flex items-center justify-center transition-transform hover:scale-105 active:scale-95"
+            style={{ backgroundColor: primaryColor, color: bgColor }}
+            data-testid="button-share-invitation"
+          >
+            {shareOpen ? <X className="w-5 h-5" /> : <Share2 className="w-5 h-5" />}
+          </button>
+        </div>
+      )}
 
       {/* Cover / Opening */}
       {!isOpened ? (

@@ -1,13 +1,14 @@
 import { db } from "./db";
-import { eq, desc, and, sql } from "drizzle-orm";
+import { eq, desc, and, sql, avg, count } from "drizzle-orm";
 import {
   users, invitations, rsvpResponses, guestMessages, digitalGifts, galleryImages,
-  weddingThemes, themeBlocks, siteSettings,
+  weddingThemes, themeBlocks, themeReviews, invitationViews, siteSettings,
   type User, type InsertUser, type Invitation, type InsertInvitation,
   type RsvpResponse, type InsertRsvp, type GuestMessage, type InsertGuestMessage,
   type DigitalGift, type InsertDigitalGift, type GalleryImage, type InsertGalleryImage,
   type WeddingTheme, type InsertTheme, type ThemeBlock, type InsertThemeBlock,
-  type SiteSetting,
+  type ThemeReview, type InsertThemeReview, type InvitationView, type SiteSetting,
+  type ThemeWithStats,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -63,6 +64,16 @@ export interface IStorage {
   updateThemeBlock(id: string, data: Partial<ThemeBlock>): Promise<ThemeBlock | undefined>;
   deleteThemeBlock(id: string): Promise<void>;
   reorderThemeBlocks(themeId: string, blockIds: string[]): Promise<void>;
+
+  // Theme Reviews
+  getReviewsByTheme(themeId: string): Promise<ThemeReview[]>;
+  createThemeReview(review: InsertThemeReview): Promise<ThemeReview>;
+  getPublicThemesWithStats(): Promise<ThemeWithStats[]>;
+  getPublicThemeBySlug(slug: string): Promise<ThemeWithStats | undefined>;
+
+  // Invitation Views
+  trackInvitationView(invitationId: string, ipAddress?: string, device?: string): Promise<void>;
+  getViewCountByInvitation(invitationId: string): Promise<number>;
 
   // Site Settings
   getSetting(key: string): Promise<SiteSetting | undefined>;
@@ -136,6 +147,7 @@ export class DatabaseStorage implements IStorage {
     await db.delete(guestMessages).where(eq(guestMessages.invitationId, id));
     await db.delete(digitalGifts).where(eq(digitalGifts.invitationId, id));
     await db.delete(galleryImages).where(eq(galleryImages.invitationId, id));
+    await db.delete(invitationViews).where(eq(invitationViews.invitationId, id));
     await db.delete(invitations).where(eq(invitations.id, id));
   }
 
@@ -226,6 +238,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteTheme(id: string) {
+    await db.delete(themeReviews).where(eq(themeReviews.themeId, id));
     await db.delete(themeBlocks).where(eq(themeBlocks.themeId, id));
     await db.delete(weddingThemes).where(eq(weddingThemes.id, id));
   }
@@ -259,6 +272,66 @@ export class DatabaseStorage implements IStorage {
         .set({ sortOrder: i, updatedAt: new Date() })
         .where(and(eq(themeBlocks.id, blockIds[i]), eq(themeBlocks.themeId, themeId)));
     }
+  }
+
+  async getReviewsByTheme(themeId: string) {
+    return db.select().from(themeReviews)
+      .where(and(eq(themeReviews.themeId, themeId), eq(themeReviews.isPublished, true)))
+      .orderBy(desc(themeReviews.createdAt));
+  }
+
+  async createThemeReview(review: InsertThemeReview) {
+    const [created] = await db.insert(themeReviews).values(review).returning();
+    return created;
+  }
+
+  async getPublicThemesWithStats(): Promise<ThemeWithStats[]> {
+    const themes = await db.select().from(weddingThemes)
+      .where(eq(weddingThemes.status, "published"))
+      .orderBy(desc(weddingThemes.createdAt));
+
+    const statsRows = await db
+      .select({
+        themeId: themeReviews.themeId,
+        avgRating: sql<number>`ROUND(AVG(${themeReviews.rating})::numeric, 1)`,
+        reviewCount: sql<number>`COUNT(${themeReviews.id})::int`,
+      })
+      .from(themeReviews)
+      .where(eq(themeReviews.isPublished, true))
+      .groupBy(themeReviews.themeId);
+
+    const statsMap = new Map(statsRows.map(s => [s.themeId, s]));
+    return themes.map(t => ({
+      ...t,
+      avgRating: Number(statsMap.get(t.id)?.avgRating ?? 0),
+      reviewCount: Number(statsMap.get(t.id)?.reviewCount ?? 0),
+    }));
+  }
+
+  async getPublicThemeBySlug(slug: string): Promise<ThemeWithStats | undefined> {
+    const [theme] = await db.select().from(weddingThemes)
+      .where(and(eq(weddingThemes.slug, slug), eq(weddingThemes.status, "published")));
+    if (!theme) return undefined;
+
+    const reviews = await this.getReviewsByTheme(theme.id);
+    const avgRating = reviews.length > 0
+      ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) * 10) / 10
+      : 0;
+
+    return { ...theme, avgRating, reviewCount: reviews.length, reviews };
+  }
+
+  async trackInvitationView(invitationId: string, ipAddress?: string, device?: string) {
+    await db.insert(invitationViews).values({ invitationId, ipAddress, device });
+    await this.incrementOpenedCount(invitationId);
+  }
+
+  async getViewCountByInvitation(invitationId: string) {
+    const [{ cnt }] = await db
+      .select({ cnt: sql<number>`COUNT(*)::int` })
+      .from(invitationViews)
+      .where(eq(invitationViews.invitationId, invitationId));
+    return Number(cnt);
   }
 
   async getSetting(key: string) {

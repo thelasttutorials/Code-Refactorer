@@ -35,6 +35,7 @@ export const invitations = pgTable("invitations", {
   mapsUrl: text("maps_url"),
   musicUrl: text("music_url"),
   status: text("status").notNull().default("draft"),
+  publishedAt: timestamp("published_at"),
   themeId: varchar("theme_id"),
   settings: jsonb("settings").default({}),
   openedCount: integer("opened_count").default(0),
@@ -105,6 +106,26 @@ export const themeBlocks = pgTable("theme_blocks", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const themeReviews = pgTable("theme_reviews", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  themeId: varchar("theme_id").notNull().references(() => weddingThemes.id),
+  reviewerName: text("reviewer_name").notNull(),
+  reviewerAvatar: text("reviewer_avatar"),
+  rating: integer("rating").notNull().default(5),
+  comment: text("comment").notNull(),
+  weddingDateLabel: text("wedding_date_label"),
+  isPublished: boolean("is_published").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const invitationViews = pgTable("invitation_views", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invitationId: varchar("invitation_id").notNull().references(() => invitations.id),
+  ipAddress: text("ip_address"),
+  device: text("device"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const siteSettings = pgTable("site_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   key: text("key").notNull().unique(),
@@ -124,6 +145,7 @@ export const insertInvitationSchema = createInsertSchema(invitations).omit({
   createdAt: true,
   updatedAt: true,
   openedCount: true,
+  publishedAt: true,
 });
 
 export const insertRsvpSchema = createInsertSchema(rsvpResponses).omit({
@@ -156,6 +178,11 @@ export const insertThemeBlockSchema = createInsertSchema(themeBlocks).omit({
   updatedAt: true,
 });
 
+export const insertThemeReviewSchema = createInsertSchema(themeReviews).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type Invitation = typeof invitations.$inferSelect;
@@ -167,10 +194,14 @@ export type InsertGuestMessage = z.infer<typeof insertGuestMessageSchema>;
 export type DigitalGift = typeof digitalGifts.$inferSelect;
 export type InsertDigitalGift = z.infer<typeof insertDigitalGiftSchema>;
 export type GalleryImage = typeof galleryImages.$inferSelect;
+export type InsertGalleryImage = z.infer<typeof insertGalleryImageSchema>;
 export type WeddingTheme = typeof weddingThemes.$inferSelect;
 export type InsertTheme = z.infer<typeof insertThemeSchema>;
 export type ThemeBlock = typeof themeBlocks.$inferSelect;
 export type InsertThemeBlock = z.infer<typeof insertThemeBlockSchema>;
+export type ThemeReview = typeof themeReviews.$inferSelect;
+export type InsertThemeReview = z.infer<typeof insertThemeReviewSchema>;
+export type InvitationView = typeof invitationViews.$inferSelect;
 export type SiteSetting = typeof siteSettings.$inferSelect;
 
 export type ThemeGlobalSettings = {
@@ -185,6 +216,11 @@ export type ThemeGlobalSettings = {
   sectionSpacing?: string;
   overlayOpacity?: number;
   animationStyle?: string;
+  badge?: string;
+  subtitle?: string;
+  suitedFor?: string[];
+  features?: string[];
+  coverImage?: string;
 };
 
 export type BlockContent = {
@@ -205,4 +241,10 @@ export type BlockStyle = {
   textAlign?: string;
   overlayOpacity?: number;
   [key: string]: unknown;
+};
+
+export type ThemeWithStats = WeddingTheme & {
+  avgRating: number;
+  reviewCount: number;
+  reviews?: ThemeReview[];
 };

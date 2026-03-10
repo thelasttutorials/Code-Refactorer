@@ -1,8 +1,9 @@
 import { Link, useLocation } from "wouter";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -10,9 +11,12 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Heart, Plus, Eye, Edit2, Trash2, MoreHorizontal, Globe, Lock, Copy, ExternalLink } from "lucide-react";
+import { Heart, Plus, Eye, Edit2, Trash2, MoreHorizontal, Globe, Lock, Copy, ExternalLink, Share2, CheckCircle } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -20,10 +24,83 @@ import type { Invitation } from "@shared/schema";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 
+function ShareDialog({ inv, open, onClose }: { inv: Invitation; open: boolean; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const invUrl = `${window.location.origin}/invitation/${inv.slug}`;
+
+  function copyLink() {
+    navigator.clipboard.writeText(invUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  function shareWhatsApp() {
+    const text = `Saya mengundang Anda ke pernikahan ${inv.groomName} & ${inv.brideName}. Buka undangan di: ${invUrl}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+  }
+
+  function shareInstagram() {
+    navigator.clipboard.writeText(invUrl);
+    alert("Link disalin! Tempel di bio atau story Instagram kamu.");
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-sm" data-testid="dialog-share">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Share2 className="w-4 h-4 text-primary" /> Bagikan Undangan
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="rounded-md bg-muted p-3">
+            <p className="text-xs text-muted-foreground mb-1">Link undangan:</p>
+            <p className="text-sm font-mono text-foreground break-all" data-testid="text-share-url">{invUrl}</p>
+          </div>
+          <button
+            onClick={copyLink}
+            className="w-full flex items-center gap-3 p-3 rounded-md border border-border hover:bg-muted transition-colors text-left"
+            data-testid="button-copy-invitation-link"
+          >
+            {copied ? <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" /> : <Copy className="w-5 h-5 text-muted-foreground flex-shrink-0" />}
+            <div>
+              <p className="text-sm font-medium text-foreground">{copied ? "Link Disalin!" : "Salin Link"}</p>
+              <p className="text-xs text-muted-foreground">Tempel di chat atau email</p>
+            </div>
+          </button>
+          <button
+            onClick={shareWhatsApp}
+            className="w-full flex items-center gap-3 p-3 rounded-md border border-border hover:bg-muted transition-colors text-left"
+            data-testid="button-share-whatsapp-inv"
+          >
+            <span className="text-xl flex-shrink-0">💬</span>
+            <div>
+              <p className="text-sm font-medium text-foreground">WhatsApp</p>
+              <p className="text-xs text-muted-foreground">Bagikan via WhatsApp</p>
+            </div>
+          </button>
+          <button
+            onClick={shareInstagram}
+            className="w-full flex items-center gap-3 p-3 rounded-md border border-border hover:bg-muted transition-colors text-left"
+            data-testid="button-share-instagram-inv"
+          >
+            <span className="text-xl flex-shrink-0">📸</span>
+            <div>
+              <p className="text-sm font-medium text-foreground">Instagram</p>
+              <p className="text-xs text-muted-foreground">Salin link untuk Instagram</p>
+            </div>
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function InvitationCard({ inv }: { inv: Invitation }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [, navigate] = useLocation();
+  const [shareOpen, setShareOpen] = useState(false);
 
   const toggleStatus = useMutation({
     mutationFn: () => apiRequest("PUT", `/api/invitations/${inv.id}`, {
@@ -43,89 +120,115 @@ function InvitationCard({ inv }: { inv: Invitation }) {
     },
   });
 
+  const invUrl = `${window.location.origin}/invitation/${inv.slug}`;
+
   function copyLink() {
-    navigator.clipboard.writeText(`${window.location.origin}/invite/${inv.slug}`);
-    toast({ title: "Link disalin!" });
+    navigator.clipboard.writeText(invUrl);
+    toast({ title: "Link disalin!", description: invUrl });
   }
 
   return (
-    <Card className="hover-elevate" data-testid={`card-invitation-${inv.id}`}>
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-2 mb-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <h3 className="font-semibold text-foreground truncate" data-testid={`text-invitation-title-${inv.id}`}>
-                {inv.brideName} & {inv.groomName}
-              </h3>
-              <Badge variant={inv.status === "published" ? "default" : "secondary"} data-testid={`status-invitation-${inv.id}`}>
-                {inv.status === "published" ? "Aktif" : "Draft"}
-              </Badge>
+    <>
+      <ShareDialog inv={inv} open={shareOpen} onClose={() => setShareOpen(false)} />
+      <Card className="hover-elevate" data-testid={`card-invitation-${inv.id}`}>
+        <CardContent className="p-4">
+          <div className="flex items-start justify-between gap-2 mb-3">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap mb-1">
+                <h3 className="font-semibold text-foreground truncate" data-testid={`text-invitation-title-${inv.id}`}>
+                  {inv.brideName} & {inv.groomName}
+                </h3>
+                <Badge variant={inv.status === "published" ? "default" : "secondary"} data-testid={`status-invitation-${inv.id}`}>
+                  {inv.status === "published" ? "Aktif" : "Draft"}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground font-mono">/invitation/{inv.slug}</p>
             </div>
-            <p className="text-xs text-muted-foreground">/{inv.slug}</p>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon" variant="ghost" data-testid={`button-invitation-menu-${inv.id}`}>
+                  <MoreHorizontal className="w-4 h-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => navigate(`/dashboard/invitations/${inv.id}/edit`)} data-testid={`menu-edit-${inv.id}`}>
+                  <Edit2 className="w-4 h-4 mr-2" /> Edit
+                </DropdownMenuItem>
+                {inv.status === "published" && (
+                  <>
+                    <DropdownMenuItem onClick={() => setShareOpen(true)} data-testid={`menu-share-${inv.id}`}>
+                      <Share2 className="w-4 h-4 mr-2" /> Bagikan
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={copyLink} data-testid={`menu-copy-${inv.id}`}>
+                      <Copy className="w-4 h-4 mr-2" /> Salin Link
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => window.open(`/invitation/${inv.slug}`, "_blank")} data-testid={`menu-open-${inv.id}`}>
+                      <ExternalLink className="w-4 h-4 mr-2" /> Buka Undangan
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuItem onClick={() => toggleStatus.mutate()} disabled={toggleStatus.isPending}>
+                  {inv.status === "published" ? <><Lock className="w-4 h-4 mr-2" /> Sembunyikan</> : <><Globe className="w-4 h-4 mr-2" /> Publish</>}
+                </DropdownMenuItem>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <DropdownMenuItem onSelect={e => e.preventDefault()} className="text-destructive">
+                      <Trash2 className="w-4 h-4 mr-2" /> Hapus
+                    </DropdownMenuItem>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Hapus Undangan?</AlertDialogTitle>
+                      <AlertDialogDescription>Tindakan ini tidak dapat dibatalkan. Semua data RSVP dan pesan akan terhapus.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Batal</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => deleteInv.mutate()} className="bg-destructive text-destructive-foreground" data-testid={`button-confirm-delete-${inv.id}`}>Hapus</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" data-testid={`button-invitation-menu-${inv.id}`}>
-                <MoreHorizontal className="w-4 h-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => navigate(`/dashboard/invitations/${inv.id}/edit`)} data-testid={`menu-edit-${inv.id}`}>
-                <Edit2 className="w-4 h-4 mr-2" /> Edit
-              </DropdownMenuItem>
-              {inv.status === "published" && (
-                <>
-                  <DropdownMenuItem onClick={copyLink}>
-                    <Copy className="w-4 h-4 mr-2" /> Salin Link
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => window.open(`/invite/${inv.slug}`, "_blank")}>
-                    <ExternalLink className="w-4 h-4 mr-2" /> Buka
-                  </DropdownMenuItem>
-                </>
-              )}
-              <DropdownMenuItem onClick={() => toggleStatus.mutate()} disabled={toggleStatus.isPending}>
-                {inv.status === "published" ? <><Lock className="w-4 h-4 mr-2" /> Sembunyikan</> : <><Globe className="w-4 h-4 mr-2" /> Publish</>}
-              </DropdownMenuItem>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <DropdownMenuItem onSelect={e => e.preventDefault()} className="text-destructive">
-                    <Trash2 className="w-4 h-4 mr-2" /> Hapus
-                  </DropdownMenuItem>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Hapus Undangan?</AlertDialogTitle>
-                    <AlertDialogDescription>Tindakan ini tidak dapat dibatalkan. Semua data RSVP dan pesan akan terhapus.</AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Batal</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => deleteInv.mutate()} className="bg-destructive text-destructive-foreground" data-testid={`button-confirm-delete-${inv.id}`}>Hapus</AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
 
-        <div className="text-xs text-muted-foreground space-y-1 mb-4">
-          {inv.receptionDate && (
-            <p className="flex items-center gap-1">
-              Resepsi: {inv.receptionDate}
-            </p>
-          )}
-          {inv.receptionVenue && <p className="truncate">{inv.receptionVenue}</p>}
-        </div>
+          <div className="text-xs text-muted-foreground space-y-1 mb-4">
+            {inv.receptionDate && <p>Resepsi: {inv.receptionDate}</p>}
+            {inv.receptionVenue && <p className="truncate">{inv.receptionVenue}</p>}
+          </div>
 
-        <div className="flex items-center gap-3 text-xs text-muted-foreground border-t border-border pt-3">
-          <span className="flex items-center gap-1">
-            <Eye className="w-3 h-3" /> {inv.openedCount || 0} dibuka
-          </span>
-          <span className="ml-auto">
-            {format(new Date(inv.createdAt), "d MMM yyyy", { locale: idLocale })}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+          <div className="flex items-center gap-2 mb-3 flex-wrap">
+            {inv.status === "published" ? (
+              <>
+                <Button size="sm" variant="outline" className="gap-1.5 h-7 text-xs flex-1" onClick={() => setShareOpen(true)} data-testid={`button-share-inv-${inv.id}`}>
+                  <Share2 className="w-3 h-3" /> Bagikan
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1.5 h-7 text-xs flex-1" onClick={copyLink} data-testid={`button-copy-inv-${inv.id}`}>
+                  <Copy className="w-3 h-3" /> Salin Link
+                </Button>
+                <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => window.open(`/invitation/${inv.slug}`, "_blank")} data-testid={`button-open-inv-${inv.id}`}>
+                  <ExternalLink className="w-3 h-3" />
+                </Button>
+              </>
+            ) : (
+              <Link href={`/dashboard/invitations/${inv.id}/edit`} className="flex-1">
+                <Button size="sm" variant="outline" className="gap-1.5 h-7 text-xs w-full" data-testid={`button-edit-inv-${inv.id}`}>
+                  <Edit2 className="w-3 h-3" /> Edit & Publish
+                </Button>
+              </Link>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 text-xs text-muted-foreground border-t border-border pt-3">
+            <span className="flex items-center gap-1" data-testid={`stat-views-${inv.id}`}>
+              <Eye className="w-3 h-3" /> {inv.openedCount || 0} dilihat
+            </span>
+            <span className="ml-auto">
+              {format(new Date(inv.createdAt), "d MMM yyyy", { locale: idLocale })}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+    </>
   );
 }
 

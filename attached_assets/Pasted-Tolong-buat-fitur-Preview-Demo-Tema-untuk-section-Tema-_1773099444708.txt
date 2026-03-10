@@ -1,0 +1,384 @@
+Tolong buat fitur "Preview Demo Tema" untuk section "Tema yang Memukau" di WedSaaS agar terasa seperti produk SaaS premium yang benar-benar bisa dicoba.
+
+TARGET:
+Saya ingin ketika user klik tombol "Preview Demo" pada card tema, user bisa melihat demo undangan lengkap yang realistis, interaktif, dan terasa seperti undangan live, bukan hanya gambar statis.
+
+==================================================
+TUJUAN FITUR
+==================================================
+
+Fitur ini harus membuat calon user merasa:
+- "Oh, jadi nanti undangan saya akan seperti ini"
+- "Temanya benar-benar hidup"
+- "Saya bisa membayangkan hasil akhirnya"
+- "Produk ini premium dan siap dipakai"
+
+==================================================
+FITUR YANG HARUS DIBUAT
+==================================================
+
+1. TOMBOL PREVIEW DEMO DI SETIAP CARD TEMA
+Setiap card tema wajib punya tombol:
+- Preview Demo
+- Lihat Review
+- Gunakan Tema
+
+Saat klik "Preview Demo":
+- buka halaman baru atau modal fullscreen
+- tampilkan undangan versi live demo
+- gunakan style yang berbeda untuk tiap tema
+
+==================================================
+2. HALAMAN / MODAL PREVIEW LIVE
+==================================================
+
+Buat preview demo yang berisi section undangan lengkap:
+
+- Cover / Hero pasangan
+- Nama mempelai
+- Tanggal acara
+- Countdown timer
+- Sapaan pembuka
+- Love story
+- Jadwal akad / resepsi
+- Lokasi acara + tombol maps
+- Galeri foto
+- RSVP form
+- Gift registry
+- Guest message / ucapan tamu
+- Footer penutup
+
+Preview harus punya interaksi seperti:
+- scroll section
+- animasi masuk halus
+- tombol buka undangan
+- tombol putar / pause musik
+- countdown berjalan
+- RSVP form demo
+- guest message demo
+- tombol share demo
+- tombol kembali ke halaman tema
+
+==================================================
+3. 4 TEMA DEMO WAJIB
+==================================================
+
+Buat 4 tema preview yang benar-benar berbeda:
+
+A. Classic Elegant
+Karakter:
+- gelap elegan
+- mewah
+- timeless
+- font formal
+- nuansa hitam/emas/coklat tua
+
+B. Minimal Modern
+Karakter:
+- clean
+- simple
+- modern
+- banyak white space
+- font sans-serif modern
+- nuansa putih/abu/biru gelap
+
+C. Romantic Floral
+Karakter:
+- manis
+- romantis
+- floral
+- pink / rose / magenta
+- elemen bunga halus
+
+D. Luxury Gold
+Karakter:
+- glamor
+- mewah
+- gold accent
+- premium
+- cocok untuk wedding eksklusif
+
+Masing-masing preview harus benar-benar beda visual, bukan cuma ganti warna.
+
+==================================================
+4. DATA DEMO REALISTIS
+==================================================
+
+Gunakan data demo realistis yang konsisten:
+
+Pasangan:
+- Ahmad & Sari
+
+Tanggal:
+- 12 Desember 2025
+
+Lokasi:
+- Ballroom Grand Mahkota, Jakarta
+
+Love Story contoh:
+- "Berawal dari pertemuan sederhana, tumbuh menjadi kisah yang ingin kami rayakan bersama orang-orang tercinta."
+
+Countdown:
+- hitung ke tanggal demo
+
+Galeri:
+- gunakan placeholder image yang elegan
+- minimal 4 foto
+
+RSVP dummy:
+- nama tamu
+- status hadir
+- jumlah tamu
+
+Pesan tamu dummy:
+- "Selamat menempuh hidup baru, semoga bahagia selalu."
+- "Masya Allah, lancar sampai hari H ya."
+- "Temanya cantik banget, ikut senang lihatnya."
+
+Gift registry dummy:
+- Bank BCA
+- a.n. Ahmad Pratama
+- 1234567890
+
+==================================================
+5. UX PREVIEW HARUS TERASA PREMIUM
+==================================================
+
+Buat preview demo dengan UX seperti mini product experience.
+
+Tambahkan:
+- smooth scroll
+- entrance animation
+- floating action buttons
+- sticky mini navbar
+- tombol:
+  - Gunakan Tema Ini
+  - Lihat Review
+  - Kembali
+- responsive mobile
+- transisi halus antar section
+
+Gunakan:
+- Framer Motion
+- Tailwind CSS
+- shadcn/ui bila perlu
+
+==================================================
+6. MODE PREVIEW YANG DISARANKAN
+==================================================
+
+Buat salah satu dari dua mode berikut:
+A. Modal fullscreen preview
+atau
+B. Halaman detail /themes/[slug]/preview
+
+Lebih direkomendasikan:
+- halaman dedicated preview
+agar lebih leluasa dan terasa seperti produk live
+
+==================================================
+7. HALAMAN DETAIL TEMA
+==================================================
+
+Buat halaman:
+- /themes
+- /themes/[slug]
+
+Di halaman detail tema tampilkan:
+- nama tema
+- badge Free / Premium
+- rating
+- jumlah review
+- deskripsi tema
+- cocok untuk konsep apa
+- fitur tema
+- preview hero
+- tombol Preview Demo
+- tombol Gunakan Tema
+- section review
+- section rekomendasi tema lain
+
+==================================================
+8. REVIEW PER TEMA
+==================================================
+
+Tambahkan review khusus untuk tiap tema.
+
+Buat struktur data:
+ThemeReview
+- id
+- themeId
+- reviewerName
+- reviewerAvatar optional
+- rating
+- comment
+- weddingDateLabel optional
+- createdAt
+- isPublished
+
+Tiap tema minimal punya 3 review.
+
+Contoh:
+Classic Elegant:
+- "Terlihat sangat mewah dan formal, keluarga kami suka sekali."
+- "Nuansanya classy dan tidak berlebihan."
+- "Tamu-tamu bilang undangannya elegan banget."
+
+Minimal Modern:
+- "Simple tapi tetap berkelas."
+- "Cocok buat konsep modern indoor."
+- "Tampilannya bersih dan gampang dibaca."
+
+Romantic Floral:
+- "Manis dan hangat, cocok banget untuk kami."
+- "Warna dan suasananya romantis sekali."
+- "Banyak tamu bilang desainnya cantik."
+
+Luxury Gold:
+- "Kelihatan premium dan glamor."
+- "Cocok untuk wedding yang formal dan mewah."
+- "Visualnya bikin undangan terasa mahal."
+
+==================================================
+9. RATING SUMMARY
+==================================================
+
+Di setiap card tema dan halaman detail tema tampilkan:
+- rating rata-rata
+- total review
+
+Contoh:
+⭐ 4.9 (128 review)
+
+Kalau review masih dummy, buat tetap tampil meyakinkan dan konsisten.
+
+==================================================
+10. CARD TEMA HOMEPAGE HARUS DIUPGRADE
+==================================================
+
+Section tema di homepage harus berubah dari card statis menjadi card interaktif.
+
+Isi card:
+- thumbnail preview
+- nama tema
+- subtitle
+- badge premium/free
+- rating
+- jumlah review
+- tombol Preview Demo
+- tombol Lihat Review
+- tombol Gunakan Tema
+
+Contoh tampilan:
+
+Classic Elegant
+Mewah & Timeless
+⭐ 4.9 (128 review)
+[Preview Demo] [Lihat Review]
+
+Minimal Modern
+Bersih & Kontemporer
+⭐ 4.8 (96 review)
+[Preview Demo] [Lihat Review]
+
+Romantic Floral
+Manis & Romantis
+⭐ 4.9 (154 review)
+[Preview Demo] [Lihat Review]
+
+Luxury Gold
+Glamor & Prestige
+⭐ 4.7 (74 review)
+[Preview Demo] [Lihat Review]
+
+==================================================
+11. FITUR TAMBAHAN YANG WAJIB ADA DI PREVIEW
+==================================================
+
+Tambahkan:
+- tombol share preview
+- QR code demo preview
+- tombol "Gunakan Tema Ini"
+- indikator premium/free
+- info cocok untuk style wedding apa
+
+Contoh label:
+- Cocok untuk akad indoor
+- Cocok untuk resepsi modern
+- Cocok untuk konsep romantis
+- Cocok untuk wedding mewah
+
+==================================================
+12. IMPLEMENTASI TEKNIS
+==================================================
+
+Gunakan:
+- Next.js App Router
+- TypeScript
+- Tailwind CSS
+- shadcn/ui
+- Framer Motion
+
+Buat komponen reusable:
+- ThemeCard
+- ThemeRating
+- ThemeBadge
+- ThemePreviewHero
+- ThemePreviewSection
+- ThemePreviewGallery
+- ThemePreviewRSVP
+- ThemePreviewMessages
+- ThemeReviewList
+- ThemeReviewModal
+- ThemePreviewActions
+
+Jika pakai database:
+- buat Prisma schema untuk Theme dan ThemeReview
+- buat seed data tema dan review
+- buat query fetch tema + review summary
+Kalau belum full DB, tetap buat data structured dan siap dipindah ke database.
+
+==================================================
+13. JANGAN BUAT PREVIEW PALSU
+==================================================
+
+PENTING:
+Jangan hanya tampilkan gambar statis atau modal kosong.
+Preview Demo harus terasa seperti halaman undangan sungguhan yang bisa discroll dan dilihat section per section.
+
+Tombol harus benar-benar bekerja:
+- Preview Demo → membuka preview live
+- Lihat Review → membuka review
+- Gunakan Tema → masuk flow pemilihan tema
+- Share → copy/share link demo
+
+==================================================
+14. HASIL YANG SAYA MAU
+==================================================
+
+Saya ingin output akhir berupa:
+1. Section tema homepage yang lebih hidup
+2. Halaman /themes
+3. Halaman /themes/[slug]
+4. Halaman /themes/[slug]/preview atau modal fullscreen
+5. Komponen review tema
+6. Seed/demo data tema + review
+7. UI preview undangan live per tema
+8. Semua tombol berfungsi
+9. Responsive mobile
+10. Desain terasa premium dan meyakinkan
+
+==================================================
+15. PRIORITAS UX
+==================================================
+
+Prioritaskan:
+- visual premium
+- interaksi halus
+- preview realistis
+- review meyakinkan
+- CTA jelas
+- mudah dipakai di desktop dan mobile
+
+Buat hasilnya seolah-olah user sedang mencoba produk SaaS undangan premium sungguhan.
+Tampilkan file yang perlu dibuat dan implementasikan secara lengkap, bukan hanya konsep.
