@@ -1,14 +1,28 @@
 import { db } from "./db";
-import { eq, desc, and, sql, avg, count } from "drizzle-orm";
+import { eq, desc, and, sql, avg, count, gte, lte, ilike, or } from "drizzle-orm";
 import {
   users, invitations, rsvpResponses, guestMessages, digitalGifts, galleryImages,
   weddingThemes, themeBlocks, themeReviews, invitationViews, siteSettings,
+  pricingPlans, bankAccounts, payments, subscriptions,
+  weddingChecklists, budgetItems, vendorCategories, vendors,
+  musicTracks, guestCheckins, shareTracking,
   type User, type InsertUser, type Invitation, type InsertInvitation,
   type RsvpResponse, type InsertRsvp, type GuestMessage, type InsertGuestMessage,
   type DigitalGift, type InsertDigitalGift, type GalleryImage, type InsertGalleryImage,
   type WeddingTheme, type InsertTheme, type ThemeBlock, type InsertThemeBlock,
   type ThemeReview, type InsertThemeReview, type InvitationView, type SiteSetting,
   type ThemeWithStats,
+  type PricingPlan, type InsertPricingPlan,
+  type BankAccount, type InsertBankAccount,
+  type Payment, type InsertPayment,
+  type Subscription, type InsertSubscription,
+  type WeddingChecklist, type InsertChecklist,
+  type BudgetItem, type InsertBudgetItem,
+  type VendorCategory, type InsertVendorCategory,
+  type Vendor, type InsertVendor,
+  type MusicTrack, type InsertMusicTrack,
+  type GuestCheckin, type InsertGuestCheckin,
+  type ShareTracking,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -79,6 +93,68 @@ export interface IStorage {
   getSetting(key: string): Promise<SiteSetting | undefined>;
   getAllSettings(): Promise<SiteSetting[]>;
   upsertSetting(key: string, value: unknown): Promise<SiteSetting>;
+
+  // Pricing Plans
+  getAllPricingPlans(): Promise<PricingPlan[]>;
+  getPricingPlanById(id: string): Promise<PricingPlan | undefined>;
+  createPricingPlan(plan: InsertPricingPlan): Promise<PricingPlan>;
+  updatePricingPlan(id: string, data: Partial<PricingPlan>): Promise<PricingPlan | undefined>;
+
+  // Bank Accounts
+  getActiveBankAccounts(): Promise<BankAccount[]>;
+  getAllBankAccounts(): Promise<BankAccount[]>;
+  createBankAccount(account: InsertBankAccount): Promise<BankAccount>;
+  updateBankAccount(id: string, data: Partial<BankAccount>): Promise<BankAccount | undefined>;
+
+  // Payments
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  getPaymentsByUser(userId: string): Promise<Payment[]>;
+  getPaymentById(id: string): Promise<Payment | undefined>;
+  updatePaymentStatus(id: string, status: string, extra?: Partial<Payment>): Promise<Payment | undefined>;
+  getAllPayments(): Promise<Payment[]>;
+
+  // Subscriptions
+  createSubscription(sub: InsertSubscription): Promise<Subscription>;
+  getActiveSubscription(userId: string): Promise<Subscription | undefined>;
+  getUserSubscription(userId: string): Promise<Subscription | undefined>;
+
+  // Wedding Checklist
+  getChecklistByUser(userId: string): Promise<WeddingChecklist[]>;
+  createChecklistItem(item: InsertChecklist): Promise<WeddingChecklist>;
+  updateChecklistItem(id: string, data: Partial<WeddingChecklist>): Promise<WeddingChecklist | undefined>;
+  deleteChecklistItem(id: string): Promise<void>;
+  bulkCreateChecklist(items: InsertChecklist[]): Promise<WeddingChecklist[]>;
+
+  // Budget
+  getBudgetByUser(userId: string): Promise<BudgetItem[]>;
+  createBudgetItem(item: InsertBudgetItem): Promise<BudgetItem>;
+  updateBudgetItem(id: string, data: Partial<BudgetItem>): Promise<BudgetItem | undefined>;
+  deleteBudgetItem(id: string): Promise<void>;
+
+  // Vendor Categories
+  getAllVendorCategories(): Promise<VendorCategory[]>;
+  createVendorCategory(cat: InsertVendorCategory): Promise<VendorCategory>;
+
+  // Vendors
+  getAllVendors(params?: { categorySlug?: string; search?: string }): Promise<Vendor[]>;
+  getVendorBySlug(slug: string): Promise<Vendor | undefined>;
+  createVendor(vendor: InsertVendor): Promise<Vendor>;
+  updateVendor(id: string, data: Partial<Vendor>): Promise<Vendor | undefined>;
+
+  // Music Tracks
+  getActiveMusicTracks(): Promise<MusicTrack[]>;
+  getAllMusicTracks(): Promise<MusicTrack[]>;
+  createMusicTrack(track: InsertMusicTrack): Promise<MusicTrack>;
+  updateMusicTrack(id: string, data: Partial<MusicTrack>): Promise<MusicTrack | undefined>;
+  deleteMusicTrack(id: string): Promise<void>;
+
+  // Guest Check-in
+  createCheckin(checkin: InsertGuestCheckin): Promise<GuestCheckin>;
+  getCheckinsByInvitation(invitationId: string): Promise<GuestCheckin[]>;
+
+  // Share Tracking
+  trackShare(invitationId: string, platform: string): Promise<void>;
+  getShareStatsByInvitation(invitationId: string): Promise<{ platform: string; count: number }[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -355,6 +431,215 @@ export class DatabaseStorage implements IStorage {
       const [created] = await db.insert(siteSettings).values({ key, value }).returning();
       return created;
     }
+  }
+
+  // ─── Pricing Plans ─────────────────────────────────────────────────────────
+  async getAllPricingPlans() {
+    return db.select().from(pricingPlans).orderBy(pricingPlans.sortOrder);
+  }
+  async getPricingPlanById(id: string) {
+    const [plan] = await db.select().from(pricingPlans).where(eq(pricingPlans.id, id));
+    return plan;
+  }
+  async createPricingPlan(plan: InsertPricingPlan) {
+    const [p] = await db.insert(pricingPlans).values(plan).returning();
+    return p;
+  }
+  async updatePricingPlan(id: string, data: Partial<PricingPlan>) {
+    const [p] = await db.update(pricingPlans).set(data).where(eq(pricingPlans.id, id)).returning();
+    return p;
+  }
+
+  // ─── Bank Accounts ─────────────────────────────────────────────────────────
+  async getActiveBankAccounts() {
+    return db.select().from(bankAccounts).where(eq(bankAccounts.isActive, true));
+  }
+  async getAllBankAccounts() {
+    return db.select().from(bankAccounts).orderBy(bankAccounts.bankName);
+  }
+  async createBankAccount(account: InsertBankAccount) {
+    const [a] = await db.insert(bankAccounts).values(account).returning();
+    return a;
+  }
+  async updateBankAccount(id: string, data: Partial<BankAccount>) {
+    const [a] = await db.update(bankAccounts).set(data).where(eq(bankAccounts.id, id)).returning();
+    return a;
+  }
+
+  // ─── Payments ──────────────────────────────────────────────────────────────
+  async createPayment(payment: InsertPayment) {
+    const [p] = await db.insert(payments).values(payment).returning();
+    return p;
+  }
+  async getPaymentsByUser(userId: string) {
+    return db.select().from(payments)
+      .where(eq(payments.userId, userId))
+      .orderBy(desc(payments.createdAt));
+  }
+  async getPaymentById(id: string) {
+    const [p] = await db.select().from(payments).where(eq(payments.id, id));
+    return p;
+  }
+  async updatePaymentStatus(id: string, status: string, extra?: Partial<Payment>) {
+    const [p] = await db.update(payments)
+      .set({ status, ...extra })
+      .where(eq(payments.id, id))
+      .returning();
+    return p;
+  }
+  async getAllPayments() {
+    return db.select().from(payments).orderBy(desc(payments.createdAt));
+  }
+
+  // ─── Subscriptions ─────────────────────────────────────────────────────────
+  async createSubscription(sub: InsertSubscription) {
+    const [s] = await db.insert(subscriptions).values(sub).returning();
+    return s;
+  }
+  async getActiveSubscription(userId: string) {
+    const [s] = await db.select().from(subscriptions)
+      .where(and(eq(subscriptions.userId, userId), eq(subscriptions.status, "active")));
+    return s;
+  }
+  async getUserSubscription(userId: string) {
+    const [s] = await db.select().from(subscriptions)
+      .where(eq(subscriptions.userId, userId))
+      .orderBy(desc(subscriptions.createdAt));
+    return s;
+  }
+
+  // ─── Wedding Checklist ─────────────────────────────────────────────────────
+  async getChecklistByUser(userId: string) {
+    return db.select().from(weddingChecklists)
+      .where(eq(weddingChecklists.userId, userId))
+      .orderBy(weddingChecklists.sortOrder);
+  }
+  async createChecklistItem(item: InsertChecklist) {
+    const [c] = await db.insert(weddingChecklists).values(item).returning();
+    return c;
+  }
+  async updateChecklistItem(id: string, data: Partial<WeddingChecklist>) {
+    const [c] = await db.update(weddingChecklists).set(data).where(eq(weddingChecklists.id, id)).returning();
+    return c;
+  }
+  async deleteChecklistItem(id: string) {
+    await db.delete(weddingChecklists).where(eq(weddingChecklists.id, id));
+  }
+  async bulkCreateChecklist(items: InsertChecklist[]) {
+    const created = await db.insert(weddingChecklists).values(items).returning();
+    return created;
+  }
+
+  // ─── Budget ────────────────────────────────────────────────────────────────
+  async getBudgetByUser(userId: string) {
+    return db.select().from(budgetItems)
+      .where(eq(budgetItems.userId, userId))
+      .orderBy(desc(budgetItems.createdAt));
+  }
+  async createBudgetItem(item: InsertBudgetItem) {
+    const [b] = await db.insert(budgetItems).values(item).returning();
+    return b;
+  }
+  async updateBudgetItem(id: string, data: Partial<BudgetItem>) {
+    const [b] = await db.update(budgetItems).set(data).where(eq(budgetItems.id, id)).returning();
+    return b;
+  }
+  async deleteBudgetItem(id: string) {
+    await db.delete(budgetItems).where(eq(budgetItems.id, id));
+  }
+
+  // ─── Vendor Categories ─────────────────────────────────────────────────────
+  async getAllVendorCategories() {
+    return db.select().from(vendorCategories).orderBy(vendorCategories.sortOrder);
+  }
+  async createVendorCategory(cat: InsertVendorCategory) {
+    const [c] = await db.insert(vendorCategories).values(cat).returning();
+    return c;
+  }
+
+  // ─── Vendors ───────────────────────────────────────────────────────────────
+  async getAllVendors(params?: { categorySlug?: string; search?: string }) {
+    const all = await db.select({
+      vendor: vendors,
+      category: vendorCategories,
+    })
+      .from(vendors)
+      .leftJoin(vendorCategories, eq(vendors.categoryId, vendorCategories.id))
+      .where(eq(vendors.isActive, true))
+      .orderBy(vendors.name);
+
+    let result = all.map(r => ({ ...r.vendor, category: r.category }));
+
+    if (params?.categorySlug && params.categorySlug !== "all") {
+      result = result.filter(v => (v as any).category?.slug === params.categorySlug);
+    }
+    if (params?.search) {
+      const s = params.search.toLowerCase();
+      result = result.filter(v =>
+        v.name.toLowerCase().includes(s) ||
+        (v.location ?? "").toLowerCase().includes(s)
+      );
+    }
+    return result as any[];
+  }
+  async getVendorBySlug(slug: string) {
+    const [v] = await db.select().from(vendors).where(eq(vendors.slug, slug));
+    return v;
+  }
+  async createVendor(vendor: InsertVendor) {
+    const [v] = await db.insert(vendors).values(vendor).returning();
+    return v;
+  }
+  async updateVendor(id: string, data: Partial<Vendor>) {
+    const [v] = await db.update(vendors).set(data).where(eq(vendors.id, id)).returning();
+    return v;
+  }
+
+  // ─── Music Tracks ──────────────────────────────────────────────────────────
+  async getActiveMusicTracks() {
+    return db.select().from(musicTracks)
+      .where(eq(musicTracks.isActive, true))
+      .orderBy(musicTracks.title);
+  }
+  async getAllMusicTracks() {
+    return db.select().from(musicTracks).orderBy(desc(musicTracks.createdAt));
+  }
+  async createMusicTrack(track: InsertMusicTrack) {
+    const [t] = await db.insert(musicTracks).values(track).returning();
+    return t;
+  }
+  async updateMusicTrack(id: string, data: Partial<MusicTrack>) {
+    const [t] = await db.update(musicTracks).set(data).where(eq(musicTracks.id, id)).returning();
+    return t;
+  }
+  async deleteMusicTrack(id: string) {
+    await db.delete(musicTracks).where(eq(musicTracks.id, id));
+  }
+
+  // ─── Guest Check-in ────────────────────────────────────────────────────────
+  async createCheckin(checkin: InsertGuestCheckin) {
+    const [c] = await db.insert(guestCheckins).values(checkin).returning();
+    return c;
+  }
+  async getCheckinsByInvitation(invitationId: string) {
+    return db.select().from(guestCheckins)
+      .where(eq(guestCheckins.invitationId, invitationId))
+      .orderBy(desc(guestCheckins.checkinTime));
+  }
+
+  // ─── Share Tracking ────────────────────────────────────────────────────────
+  async trackShare(invitationId: string, platform: string) {
+    await db.insert(shareTracking).values({ invitationId, platform });
+  }
+  async getShareStatsByInvitation(invitationId: string) {
+    const rows = await db.select({
+      platform: shareTracking.platform,
+      count: count(),
+    })
+      .from(shareTracking)
+      .where(eq(shareTracking.invitationId, invitationId))
+      .groupBy(shareTracking.platform);
+    return rows.map(r => ({ platform: r.platform, count: Number(r.count) }));
   }
 }
 

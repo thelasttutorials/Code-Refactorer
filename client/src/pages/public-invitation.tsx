@@ -161,6 +161,16 @@ export default function PublicInvitation() {
     onError: (err: Error) => toast({ title: "Gagal", description: err.message, variant: "destructive" }),
   });
 
+  function trackShare(platform: string) {
+    if (data?.invitation?.id) {
+      fetch("/api/track-share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invitationId: data.invitation.id, platform }),
+      }).catch(() => {});
+    }
+  }
+
   function copyGift(text: string, id: string) {
     navigator.clipboard.writeText(text);
     setCopiedGift(id);
@@ -174,6 +184,7 @@ export default function PublicInvitation() {
     const bride = data?.invitation?.brideName || "";
     if (navigator.share) {
       navigator.share({ title: `Undangan ${groom} & ${bride}`, url });
+      trackShare("native_share");
     } else {
       setShareOpen(prev => !prev);
     }
@@ -184,6 +195,7 @@ export default function PublicInvitation() {
     navigator.clipboard.writeText(url);
     toast({ title: "Link undangan disalin!" });
     setShareOpen(false);
+    trackShare("copy_link");
   }
 
   function shareWA() {
@@ -193,6 +205,7 @@ export default function PublicInvitation() {
     const text = `Anda mendapat undangan pernikahan dari ${groom} & ${bride}. Buka di: ${url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
     setShareOpen(false);
+    trackShare("whatsapp");
   }
 
   if (isLoading) {

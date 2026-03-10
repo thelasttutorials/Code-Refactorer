@@ -6,6 +6,7 @@ import { storage } from "./storage";
 import {
   insertUserSchema, insertInvitationSchema, insertRsvpSchema, insertGuestMessageSchema,
   insertDigitalGiftSchema, insertThemeSchema, insertThemeBlockSchema, insertThemeReviewSchema,
+  insertChecklistSchema, insertBudgetItemSchema, insertGuestCheckinSchema, insertMusicTrackSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import slugify from "slugify";
@@ -500,6 +501,309 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }
+  });
+
+  // ─── PRICING PLANS ────────────────────────────────────────────────────────
+  app.get("/api/pricing-plans", async (req, res) => {
+    try {
+      const plans = await storage.getAllPricingPlans();
+      res.json(plans.filter(p => p.isActive));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── BANK ACCOUNTS ────────────────────────────────────────────────────────
+  app.get("/api/bank-accounts", async (req, res) => {
+    try {
+      const accounts = await storage.getActiveBankAccounts();
+      res.json(accounts);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── PAYMENTS ─────────────────────────────────────────────────────────────
+  app.post("/api/payments", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const { pricingPlanId, bankAccountId } = req.body;
+      const plan = await storage.getPricingPlanById(pricingPlanId);
+      if (!plan) return res.status(404).json({ message: "Paket tidak ditemukan" });
+
+      const now = new Date();
+      const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
+      const rand = String(Math.floor(Math.random() * 90000) + 10000);
+      const invoiceNumber = `INV-${dateStr}-${rand}`;
+      const uniqueCode = plan.price === 0 ? 0 : Math.floor(Math.random() * 900) + 100;
+      const finalAmount = plan.price + uniqueCode;
+      const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+      if (plan.price === 0) {
+        const payment = await storage.createPayment({
+          userId: user.id, pricingPlanId, invoiceNumber, amount: 0, uniqueCode: 0,
+          finalAmount: 0, paymentMethod: "FREE", status: "PAID", bankAccountId: null,
+          transferProofUrl: null, paidAt: now, rejectedReason: null, expiresAt,
+        });
+        await storage.createSubscription({
+          userId: user.id, pricingPlanId, paymentId: payment.id,
+          startDate: now, endDate: null, status: "active",
+        });
+        return res.json(payment);
+      }
+
+      const payment = await storage.createPayment({
+        userId: user.id, pricingPlanId, invoiceNumber, amount: plan.price,
+        uniqueCode, finalAmount, paymentMethod: "BANK_TRANSFER", status: "PENDING",
+        bankAccountId: bankAccountId || null, transferProofUrl: null, paidAt: null,
+        rejectedReason: null, expiresAt,
+      });
+      res.json(payment);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.get("/api/payments", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const userPayments = await storage.getPaymentsByUser(user.id);
+      const plans = await storage.getAllPricingPlans();
+      const planMap = Object.fromEntries(plans.map(p => [p.id, p]));
+      res.json(userPayments.map(p => ({ ...p, plan: planMap[p.pricingPlanId] })));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.get("/api/payments/:id", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const payment = await storage.getPaymentById(req.params.id);
+      if (!payment) return res.status(404).json({ message: "Tidak ditemukan" });
+      if (payment.userId !== user.id && user.role !== "admin") return res.status(403).json({ message: "Forbidden" });
+      res.json(payment);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.put("/api/payments/:id/upload-proof", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const payment = await storage.getPaymentById(req.params.id);
+      if (!payment) return res.status(404).json({ message: "Tidak ditemukan" });
+      if (payment.userId !== user.id) return res.status(403).json({ message: "Forbidden" });
+      const { transferProofUrl } = req.body;
+      const updated = await storage.updatePaymentStatus(payment.id, "WAITING_CONFIRMATION", { transferProofUrl });
+      res.json(updated);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.get("/api/subscription", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const sub = await storage.getActiveSubscription(user.id);
+      if (!sub) return res.json(null);
+      const plan = await storage.getPricingPlanById(sub.pricingPlanId);
+      res.json({ ...sub, plan });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── ADMIN PAYMENTS ───────────────────────────────────────────────────────
+  app.get("/api/admin/payments", requireAdmin, async (req, res) => {
+    try {
+      const allPayments = await storage.getAllPayments();
+      const allUsers = await storage.getAllUsers();
+      const allPlans = await storage.getAllPricingPlans();
+      const userMap = Object.fromEntries(allUsers.map(u => [u.id, u]));
+      const planMap = Object.fromEntries(allPlans.map(p => [p.id, p]));
+      res.json(allPayments.map(p => ({ ...p, user: userMap[p.userId], plan: planMap[p.pricingPlanId] })));
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.put("/api/admin/payments/:id/approve", requireAdmin, async (req, res) => {
+    try {
+      const payment = await storage.getPaymentById(req.params.id);
+      if (!payment) return res.status(404).json({ message: "Tidak ditemukan" });
+      const now = new Date();
+      const updated = await storage.updatePaymentStatus(payment.id, "PAID", { paidAt: now });
+      const oneYear = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+      await storage.createSubscription({
+        userId: payment.userId, pricingPlanId: payment.pricingPlanId,
+        paymentId: payment.id, startDate: now, endDate: oneYear, status: "active",
+      });
+      res.json(updated);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.put("/api/admin/payments/:id/reject", requireAdmin, async (req, res) => {
+    try {
+      const { reason } = req.body;
+      const payment = await storage.getPaymentById(req.params.id);
+      if (!payment) return res.status(404).json({ message: "Tidak ditemukan" });
+      const updated = await storage.updatePaymentStatus(payment.id, "REJECTED", { rejectedReason: reason });
+      res.json(updated);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── ADMIN BANK ACCOUNTS ──────────────────────────────────────────────────
+  app.get("/api/admin/bank-accounts", requireAdmin, async (req, res) => {
+    try { res.json(await storage.getAllBankAccounts()); }
+    catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+  app.post("/api/admin/bank-accounts", requireAdmin, async (req, res) => {
+    try { res.json(await storage.createBankAccount(req.body)); }
+    catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+  app.put("/api/admin/bank-accounts/:id", requireAdmin, async (req, res) => {
+    try { res.json(await storage.updateBankAccount(req.params.id, req.body)); }
+    catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── WEDDING CHECKLIST ────────────────────────────────────────────────────
+  app.get("/api/checklist", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const items = await storage.getChecklistByUser(user.id);
+      res.json(items);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/checklist", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const parsed = insertChecklistSchema.parse({ ...req.body, userId: user.id });
+      const item = await storage.createChecklistItem(parsed);
+      res.json(item);
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.post("/api/checklist/bulk", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const items = (req.body as any[]).map(item => ({ ...item, userId: user.id }));
+      const created = await storage.bulkCreateChecklist(items);
+      res.json(created);
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.put("/api/checklist/:id", requireAuth, async (req, res) => {
+    try {
+      const updated = await storage.updateChecklistItem(req.params.id, req.body);
+      res.json(updated);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.delete("/api/checklist/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteChecklistItem(req.params.id);
+      res.json({ success: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── BUDGET ITEMS ─────────────────────────────────────────────────────────
+  app.get("/api/budget", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const items = await storage.getBudgetByUser(user.id);
+      res.json(items);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/budget", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const parsed = insertBudgetItemSchema.parse({ ...req.body, userId: user.id });
+      const item = await storage.createBudgetItem(parsed);
+      res.json(item);
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.put("/api/budget/:id", requireAuth, async (req, res) => {
+    try {
+      const updated = await storage.updateBudgetItem(req.params.id, req.body);
+      res.json(updated);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.delete("/api/budget/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteBudgetItem(req.params.id);
+      res.json({ success: true });
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── PUBLIC VENDORS ───────────────────────────────────────────────────────
+  app.get("/api/public/vendor-categories", async (req, res) => {
+    try { res.json(await storage.getAllVendorCategories()); }
+    catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.get("/api/public/vendors", async (req, res) => {
+    try {
+      const { category, search } = req.query;
+      const result = await storage.getAllVendors({
+        categorySlug: category as string,
+        search: search as string,
+      });
+      res.json(result);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.get("/api/public/vendors/:slug", async (req, res) => {
+    try {
+      const vendor = await storage.getVendorBySlug(req.params.slug);
+      if (!vendor) return res.status(404).json({ message: "Vendor tidak ditemukan" });
+      res.json(vendor);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── MUSIC TRACKS ─────────────────────────────────────────────────────────
+  app.get("/api/public/music-tracks", async (req, res) => {
+    try { res.json(await storage.getActiveMusicTracks()); }
+    catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.get("/api/admin/music", requireAdmin, async (req, res) => {
+    try { res.json(await storage.getAllMusicTracks()); }
+    catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.post("/api/admin/music", requireAdmin, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const parsed = insertMusicTrackSchema.parse({ ...req.body, addedBy: user.id });
+      res.json(await storage.createMusicTrack(parsed));
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.put("/api/admin/music/:id", requireAdmin, async (req, res) => {
+    try { res.json(await storage.updateMusicTrack(req.params.id, req.body)); }
+    catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  app.delete("/api/admin/music/:id", requireAdmin, async (req, res) => {
+    try { await storage.deleteMusicTrack(req.params.id); res.json({ success: true }); }
+    catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── GUEST CHECK-IN ───────────────────────────────────────────────────────
+  app.post("/api/checkin", async (req, res) => {
+    try {
+      const parsed = insertGuestCheckinSchema.parse(req.body);
+      const checkin = await storage.createCheckin(parsed);
+      res.json(checkin);
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.get("/api/invitations/:id/checkins", requireAuth, async (req, res) => {
+    try { res.json(await storage.getCheckinsByInvitation(req.params.id)); }
+    catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
+  // ─── SHARE TRACKING ───────────────────────────────────────────────────────
+  app.post("/api/track-share", async (req, res) => {
+    try {
+      const { invitationId, platform } = req.body;
+      await storage.trackShare(invitationId, platform || "other");
+      res.json({ success: true });
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.get("/api/invitations/:id/share-stats", requireAuth, async (req, res) => {
+    try { res.json(await storage.getShareStatsByInvitation(req.params.id)); }
+    catch (err: any) { res.status(500).json({ message: err.message }); }
   });
 
   return httpServer;

@@ -1,0 +1,586 @@
+Bangun platform SaaS bernama WedSaaS yaitu platform digital wedding ecosystem yang memungkinkan pasangan membuat undangan pernikahan digital serta mengelola seluruh kebutuhan wedding dalam satu platform.
+
+Platform ini harus production-ready, modular, scalable, dan benar-benar berfungsi end-to-end.
+
+Gunakan stack berikut:
+
+Next.js App Router
+TypeScript
+TailwindCSS
+shadcn/ui
+Prisma ORM
+PostgreSQL
+NextAuth/Auth.js
+Zod validation
+TanStack Query
+TanStack Table
+Recharts
+Framer Motion
+bcrypt password hashing
+
+JANGAN hanya membuat UI.
+Semua fitur harus benar-benar berjalan dan tersambung database.
+
+==================================================
+VISI PLATFORM
+==================================================
+
+WedSaaS harus menjadi wedding platform lengkap yang menyediakan:
+
+Wedding invitation builder
+RSVP management
+Guest messaging
+Gift registry
+Background music
+Theme marketplace
+Vendor marketplace
+Wedding planning tools
+Wedding analytics
+Multi tenant SaaS system
+Affiliate system
+Payment system
+Admin management
+
+==================================================
+CORE FEATURES
+==================================================
+
+1. Digital Wedding Invitation
+2. RSVP system
+3. Guest message system
+4. Gift registry
+5. Gallery
+6. Wedding countdown
+7. Wedding livestream
+8. Maps location
+9. Background music
+
+==================================================
+INVITATION BUILDER
+==================================================
+
+Buat invitation builder drag and drop seperti Canva.
+
+Sections builder:
+
+Hero
+Love story
+Countdown
+Event schedule
+Gallery
+RSVP form
+Guest message
+Gift registry
+Maps
+Livestream
+Footer
+
+Fitur builder:
+
+drag drop section
+inline text editing
+color picker
+font selector
+background editor
+preview mode
+autosave layout
+
+Layout disimpan sebagai JSON.
+
+==================================================
+RSVP SYSTEM
+==================================================
+
+Guest bisa RSVP.
+
+Field:
+
+guestName
+phone
+attendanceStatus
+guestCount
+message
+
+Status RSVP:
+
+Hadir
+Tidak hadir
+Mungkin
+
+RSVP analytics harus tersedia.
+
+==================================================
+QR GUEST CHECK-IN
+==================================================
+
+Setiap tamu memiliki QR code.
+
+Saat tamu datang:
+
+scan QR untuk check-in.
+
+Database:
+
+GuestCheckin
+- id
+- invitationId
+- guestName
+- checkinTime
+- scannedBy
+
+==================================================
+MUSIC SYSTEM
+==================================================
+
+Tambahkan background music pada undangan.
+
+Support:
+
+YouTube
+Spotify
+MP3 upload
+Admin music library
+
+Music player:
+
+autoplay
+loop
+volume control
+play pause
+
+Database:
+
+MusicTrack
+- id
+- title
+- artist
+- sourceType
+- audioUrl
+- youtubeUrl
+- spotifyUrl
+- thumbnail
+- duration
+- isActive
+- createdAt
+
+==================================================
+THEME MARKETPLACE
+==================================================
+
+Designer dapat menjual tema undangan.
+
+Database:
+
+ThemeMarketplace
+- id
+- creatorId
+- themeId
+- price
+- status
+- totalSales
+- createdAt
+
+ThemePurchase
+- id
+- userId
+- themeId
+- price
+- purchasedAt
+
+Fitur:
+
+theme store
+theme preview
+rating
+review
+
+==================================================
+VENDOR MARKETPLACE
+==================================================
+
+Vendor dapat mendaftar.
+
+Kategori vendor:
+
+photographer
+videographer
+makeup artist
+venue
+catering
+decorator
+music band
+
+Vendor profile:
+
+name
+location
+portfolio
+pricing
+rating
+
+User dapat booking vendor.
+
+==================================================
+WEDDING PLANNER TOOLS
+==================================================
+
+Tambahkan wedding planner tools:
+
+Wedding checklist
+Wedding timeline
+Wedding budget manager
+Guest seating planner
+Vendor booking manager
+
+==================================================
+WEDDING BUDGET MANAGER
+==================================================
+
+User dapat mengatur budget wedding.
+
+BudgetCategory
+
+venue
+catering
+decor
+photography
+makeup
+music
+
+Track:
+
+planned budget
+actual spending
+
+==================================================
+SEATING PLANNER
+==================================================
+
+User dapat mengatur tempat duduk tamu.
+
+drag and drop table layout
+
+assign guest to table.
+
+==================================================
+AI FEATURES
+==================================================
+
+Tambahkan AI tools:
+
+AI invitation text generator
+AI love story generator
+AI wedding speech generator
+AI caption generator
+
+==================================================
+ANALYTICS
+==================================================
+
+Analytics dashboard:
+
+invitation views
+RSVP conversion
+share tracking
+device tracking
+top invitation
+
+==================================================
+SHARE TRACKING
+==================================================
+
+Track link share.
+
+Source:
+
+WhatsApp
+Instagram
+Telegram
+Facebook
+
+==================================================
+MEDIA MANAGER
+==================================================
+
+User dapat upload media.
+
+Digunakan untuk:
+
+gallery
+cover image
+theme assets
+
+==================================================
+NOTIFICATION SYSTEM
+==================================================
+
+Tambahkan:
+
+Toast notifications
+Notification center
+Realtime RSVP notification
+Email notifications
+
+==================================================
+ADMIN PANEL
+==================================================
+
+Admin panel lengkap.
+
+Menu:
+
+Dashboard
+Users
+Invitations
+Themes
+Theme marketplace
+Vendor marketplace
+Payments
+Analytics
+Media
+Settings
+Logs
+
+==================================================
+MULTI TENANT SYSTEM
+==================================================
+
+User mendapatkan subdomain.
+
+contoh:
+
+rina-dimas.wedsaas.com
+
+Database:
+
+Tenant
+- id
+- userId
+- subdomain
+- createdAt
+
+==================================================
+PAYMENT SYSTEM (TRANSFER BANK)
+==================================================
+
+Aktifkan pembayaran manual menggunakan transfer bank.
+
+Flow:
+
+User memilih paket Premium atau Business
+User membuat invoice pembayaran
+User melihat rekening tujuan
+User transfer manual
+User upload bukti transfer
+Admin memverifikasi pembayaran
+Jika disetujui maka paket user aktif
+
+==================================================
+DATABASE PAYMENT
+==================================================
+
+Enum PaymentMethod
+
+BANK_TRANSFER
+
+Enum PaymentStatus
+
+PENDING
+WAITING_CONFIRMATION
+PAID
+REJECTED
+EXPIRED
+
+Model BankAccount
+
+id
+bankName
+accountName
+accountNumber
+isActive
+createdAt
+
+Model Payment
+
+id
+userId
+pricingPlanId
+invoiceNumber
+amount
+uniqueCode
+finalAmount
+paymentMethod
+status
+transferProofUrl
+paidAt
+rejectedReason
+expiresAt
+createdAt
+
+Model Subscription
+
+id
+userId
+pricingPlanId
+paymentId
+startDate
+endDate
+subscriptionStatus
+createdAt
+
+==================================================
+PAYMENT FLOW
+==================================================
+
+User flow:
+
+1. pilih paket
+2. buat invoice
+3. transfer bank
+4. upload bukti transfer
+5. status WAITING_CONFIRMATION
+6. admin verifikasi
+
+Admin flow:
+
+approve payment
+reject payment
+
+Jika approve:
+
+payment status = PAID
+subscription aktif
+
+==================================================
+UNIQUE CODE PAYMENT
+==================================================
+
+Tambahkan kode unik 3 digit.
+
+Contoh:
+
+Premium = 99.000
+unique code = 123
+
+Total transfer = 99.123
+
+==================================================
+AUTO EXPIRE INVOICE
+==================================================
+
+Invoice expired setelah 24 jam.
+
+Jika lewat waktu:
+
+status = EXPIRED
+
+==================================================
+UPLOAD BUKTI TRANSFER
+==================================================
+
+File upload:
+
+jpg
+jpeg
+png
+webp
+pdf
+
+max size 5MB.
+
+==================================================
+USER BILLING PAGE
+==================================================
+
+Halaman:
+
+/dashboard/billing
+
+Fitur:
+
+paket saat ini
+pilih paket
+checkout transfer bank
+riwayat pembayaran
+
+==================================================
+ADMIN PAYMENT MANAGEMENT
+==================================================
+
+Admin melihat:
+
+semua pembayaran
+filter status
+lihat bukti transfer
+approve
+reject
+
+==================================================
+STATUS BADGE
+==================================================
+
+Menunggu pembayaran
+Menunggu verifikasi
+Lunas
+Ditolak
+Kadaluarsa
+
+==================================================
+SECURITY
+==================================================
+
+Gunakan:
+
+bcrypt password hashing
+role based access
+protected routes
+input validation
+
+==================================================
+SEED DATA
+==================================================
+
+Seed data:
+
+superadmin
+admin
+editor
+
+rekening bank:
+
+BCA
+Mandiri
+BNI
+
+pricing plan:
+
+Free
+Premium
+Business
+
+==================================================
+OUTPUT YANG DIINGINKAN
+==================================================
+
+Berikan:
+
+1 struktur folder
+2 prisma schema
+3 migration
+4 seed data
+5 auth setup
+6 invitation builder
+7 music player
+8 analytics dashboard
+9 marketplace system
+10 affiliate system
+11 payment transfer bank system
+12 admin panel
+13 user dashboard
+14 notification system
+15 media manager
+16 QR checkin
+17 AI generator
+18 README project
+19 .env example
+20 GitHub ready repo

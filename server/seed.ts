@@ -255,6 +255,145 @@ export async function seedDatabase() {
       log("4 demo themes seeded!");
     }
 
+    // ── Pricing Plans ──────────────────────────────────────────────────────
+    const existingPlans = await storage.getAllPricingPlans();
+    if (existingPlans.length === 0) {
+      await storage.createPricingPlan({
+        name: "Gratis",
+        slug: "free",
+        price: 0,
+        maxInvitations: 1,
+        features: ["1 undangan aktif", "Template dasar", "RSVP unlimited", "Pesan tamu"],
+        isActive: true,
+        sortOrder: 0,
+      });
+      await storage.createPricingPlan({
+        name: "Premium",
+        slug: "premium",
+        price: 149000,
+        maxInvitations: 3,
+        features: ["3 undangan aktif", "Semua template premium", "RSVP unlimited", "Pesan & kado digital", "Galeri foto", "Musik latar", "QR check-in tamu", "Analitik dasar"],
+        isActive: true,
+        sortOrder: 1,
+      });
+      await storage.createPricingPlan({
+        name: "Bisnis",
+        slug: "business",
+        price: 349000,
+        maxInvitations: 10,
+        features: ["10 undangan aktif", "Semua template premium", "RSVP unlimited", "Pesan & kado digital", "Galeri foto", "Musik latar", "QR check-in tamu", "Analitik lengkap", "Perencanaan budget", "Vendor marketplace", "Prioritas support"],
+        isActive: true,
+        sortOrder: 2,
+      });
+      log("Pricing plans seeded!");
+    }
+
+    // ── Bank Accounts ──────────────────────────────────────────────────────
+    const existingBanks = await storage.getAllBankAccounts();
+    if (existingBanks.length === 0) {
+      await storage.createBankAccount({ bankName: "BCA", accountName: "WedSaaS Indonesia", accountNumber: "1234567890", isActive: true });
+      await storage.createBankAccount({ bankName: "Mandiri", accountName: "WedSaaS Indonesia", accountNumber: "0987654321", isActive: true });
+      await storage.createBankAccount({ bankName: "BNI", accountName: "WedSaaS Indonesia", accountNumber: "1122334455", isActive: true });
+      log("Bank accounts seeded!");
+    }
+
+    // ── Vendor Categories ──────────────────────────────────────────────────
+    const existingVCats = await storage.getAllVendorCategories();
+    if (existingVCats.length === 0) {
+      const vcats = [
+        { name: "Fotografer", slug: "photographer", icon: "📷", description: "Fotografer pernikahan profesional", sortOrder: 0 },
+        { name: "Videografer", slug: "videographer", icon: "🎥", description: "Videografer & sinematografi pernikahan", sortOrder: 1 },
+        { name: "Makeup Artist", slug: "makeup", icon: "💄", description: "MUA untuk pengantin & keluarga", sortOrder: 2 },
+        { name: "Dekorasi", slug: "decoration", icon: "🌸", description: "Dekorasi venue & bunga pernikahan", sortOrder: 3 },
+        { name: "Catering", slug: "catering", icon: "🍽️", description: "Catering & wedding cake", sortOrder: 4 },
+        { name: "Band & Musik", slug: "music-band", icon: "🎵", description: "Live music & entertainment", sortOrder: 5 },
+        { name: "Venue", slug: "venue", icon: "🏛️", description: "Gedung & venue pernikahan", sortOrder: 6 },
+      ];
+      for (const cat of vcats) {
+        await storage.createVendorCategory(cat);
+      }
+      log("Vendor categories seeded!");
+
+      // ── Sample Vendors ─────────────────────────────────────────────────
+      const allCats = await storage.getAllVendorCategories();
+      const catMap = Object.fromEntries(allCats.map(c => [c.slug, c.id]));
+      const sampleVendors = [
+        {
+          name: "Antara Studio", slug: "antara-studio", categoryId: catMap["photographer"],
+          location: "Jakarta Selatan", bio: "Tim fotografer pernikahan berpengalaman 10+ tahun. Spesialis intimate wedding dan outdoor ceremony.",
+          coverImage: "https://images.unsplash.com/photo-1537633552985-df8429e8048b?w=800&q=80",
+          portfolioUrls: ["https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=400&q=80","https://images.unsplash.com/photo-1519225421980-715cb0215aed?w=400&q=80"],
+          priceMin: 5000000, priceMax: 15000000, priceUnit: "paket",
+          phone: "08123456789", instagram: "@antarastudio", isVerified: true, isActive: true, avgRating: 5, reviewCount: 42,
+        },
+        {
+          name: "Elysian Films", slug: "elysian-films", categoryId: catMap["videographer"],
+          location: "Bandung", bio: "Sinematografi pernikahan sinematik. Kami mengabadikan setiap momen menjadi film pendek yang mengharukan.",
+          coverImage: "https://images.unsplash.com/photo-1533158307587-828f0a76ef46?w=800&q=80",
+          portfolioUrls: ["https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=80"],
+          priceMin: 8000000, priceMax: 25000000, priceUnit: "paket",
+          phone: "08987654321", instagram: "@elysianfilms", isVerified: true, isActive: true, avgRating: 5, reviewCount: 28,
+        },
+        {
+          name: "Glam by Sari", slug: "glam-by-sari", categoryId: catMap["makeup"],
+          location: "Surabaya", bio: "Makeup artist profesional untuk pengantin modern. Spesialis natural glam dan flawless coverage.",
+          coverImage: "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&q=80",
+          portfolioUrls: ["https://images.unsplash.com/photo-1583241475880-083f84372725?w=400&q=80"],
+          priceMin: 2500000, priceMax: 8000000, priceUnit: "hari",
+          phone: "08765432198", instagram: "@glambysari", isVerified: false, isActive: true, avgRating: 4, reviewCount: 19,
+        },
+        {
+          name: "Rosegarden Decor", slug: "rosegarden-decor", categoryId: catMap["decoration"],
+          location: "Yogyakarta", bio: "Dekorasi pernikahan bohemian dan rustic. Setiap detail dirancang dengan penuh cinta.",
+          coverImage: "https://images.unsplash.com/photo-1519741497674-611481863552?w=800&q=80",
+          portfolioUrls: ["https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?w=400&q=80"],
+          priceMin: 10000000, priceMax: 50000000, priceUnit: "event",
+          phone: "08234567891", instagram: "@rosegardendecor", isVerified: true, isActive: true, avgRating: 5, reviewCount: 35,
+        },
+        {
+          name: "Grandeur Ballroom", slug: "grandeur-ballroom", categoryId: catMap["venue"],
+          location: "Jakarta Pusat", bio: "Ballroom mewah kapasitas 500–1500 tamu. Full catering in-house, parkir luas, dan tim event profesional.",
+          coverImage: "https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?w=800&q=80",
+          portfolioUrls: [],
+          priceMin: 50000000, priceMax: 200000000, priceUnit: "event",
+          phone: "02198765432", website: "grandeurballroom.id", isVerified: true, isActive: true, avgRating: 4, reviewCount: 61,
+        },
+        {
+          name: "Nusantara Catering", slug: "nusantara-catering", categoryId: catMap["catering"],
+          location: "Bali", bio: "Catering pernikahan premium dengan menu Nusantara & Internasional. Kapasitas hingga 2000 tamu.",
+          coverImage: "https://images.unsplash.com/photo-1555244162-803834f70033?w=800&q=80",
+          portfolioUrls: [],
+          priceMin: 75000, priceMax: 200000, priceUnit: "per pax",
+          phone: "03613456789", isVerified: true, isActive: true, avgRating: 4, reviewCount: 47,
+        },
+      ];
+      for (const v of sampleVendors) {
+        await storage.createVendor(v as any);
+      }
+      log("Sample vendors seeded!");
+    }
+
+    // ── Music Tracks ───────────────────────────────────────────────────────
+    const existingTracks = await storage.getAllMusicTracks();
+    if (existingTracks.length === 0) {
+      const tracks = [
+        { title: "A Thousand Years", artist: "Christina Perri", sourceType: "youtube", audioUrl: "https://www.youtube.com/watch?v=rtOvBOTyX00", thumbnailUrl: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200&q=80", duration: 294, isActive: true },
+        { title: "Can't Help Falling in Love", artist: "Elvis Presley", sourceType: "youtube", audioUrl: "https://www.youtube.com/watch?v=vGJTaP6anOU", thumbnailUrl: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=200&q=80", duration: 182, isActive: true },
+        { title: "Perfect", artist: "Ed Sheeran", sourceType: "youtube", audioUrl: "https://www.youtube.com/watch?v=2Vv-BfVoq4g", thumbnailUrl: "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=200&q=80", duration: 263, isActive: true },
+        { title: "All of Me", artist: "John Legend", sourceType: "youtube", audioUrl: "https://www.youtube.com/watch?v=450p7goxZqg", thumbnailUrl: "https://images.unsplash.com/photo-1488376739361-fedca620e5d9?w=200&q=80", duration: 270, isActive: true },
+        { title: "Marry You", artist: "Bruno Mars", sourceType: "youtube", audioUrl: "https://www.youtube.com/watch?v=dElRVQFqj-k", thumbnailUrl: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=200&q=80", duration: 230, isActive: true },
+        { title: "Thinking Out Loud", artist: "Ed Sheeran", sourceType: "youtube", audioUrl: "https://www.youtube.com/watch?v=lp-EO5I60KA", thumbnailUrl: "https://images.unsplash.com/photo-1471478331149-c72f17e33c73?w=200&q=80", duration: 282, isActive: true },
+        { title: "Endless Love", artist: "Diana Ross & Lionel Richie", sourceType: "youtube", audioUrl: "https://www.youtube.com/watch?v=bMDFvFMHBiA", thumbnailUrl: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=200&q=80", duration: 268, isActive: true },
+        { title: "At Last", artist: "Etta James", sourceType: "youtube", audioUrl: "https://www.youtube.com/watch?v=HEpaf9zHPyI", thumbnailUrl: "https://images.unsplash.com/photo-1502472584811-0a2f2feb8968?w=200&q=80", duration: 182, isActive: true },
+        { title: "Aku Milikmu", artist: "D'Masiv", sourceType: "youtube", audioUrl: "https://www.youtube.com/watch?v=UfNQf8SFPFQ", thumbnailUrl: "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=200&q=80", duration: 247, isActive: true },
+        { title: "Sempurna", artist: "Andra & The Backbone", sourceType: "youtube", audioUrl: "https://www.youtube.com/watch?v=LW3B0CKWXPI", thumbnailUrl: "https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=200&q=80", duration: 253, isActive: true },
+      ];
+      for (const t of tracks) {
+        await storage.createMusicTrack(t as any);
+      }
+      log("Music tracks seeded!");
+    }
+
     log("Database seed complete.");
     log("Admin: admin@wedsaas.com / admin123456");
     log("Demo: demo@wedsaas.com / demo123456");

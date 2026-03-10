@@ -12,12 +12,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   LayoutDashboard, Heart, Plus, Settings, LogOut, ChevronDown, Shield,
-  Users, Palette, BarChart3,
+  Users, Palette, BarChart3, CreditCard, ListChecks, TrendingUp, Music,
+  Store, QrCode,
 } from "lucide-react";
 
 const userNavItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Undangan Saya", url: "/dashboard/invitations", icon: Heart },
+  { title: "Perencana Nikah", url: "/dashboard/planner", icon: ListChecks },
+  { title: "Analitik", url: "/dashboard/analytics", icon: TrendingUp },
+  { title: "Berlangganan", url: "/dashboard/billing", icon: CreditCard },
 ];
 
 const adminNavItems = [
@@ -25,6 +29,8 @@ const adminNavItems = [
   { title: "Pengguna", url: "/admin/users", icon: Users },
   { title: "Semua Undangan", url: "/admin/invitations", icon: Heart },
   { title: "Theme Builder", url: "/admin/themes", icon: Palette },
+  { title: "Pembayaran", url: "/admin/payments", icon: CreditCard },
+  { title: "Musik", url: "/admin/music", icon: Music },
   { title: "Pengaturan", url: "/admin/settings", icon: Settings },
 ];
 

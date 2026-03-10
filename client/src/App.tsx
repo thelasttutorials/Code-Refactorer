@@ -20,6 +20,14 @@ import AdminSettings from "@/pages/admin-settings";
 import ThemesListing from "@/pages/themes-listing";
 import ThemeDetail from "@/pages/theme-detail";
 import ThemePreview from "@/pages/theme-preview";
+import DashboardBilling from "@/pages/dashboard-billing";
+import DashboardPlanner from "@/pages/dashboard-planner";
+import DashboardAnalytics from "@/pages/dashboard-analytics";
+import AdminPayments from "@/pages/admin-payments";
+import AdminMusic from "@/pages/admin-music";
+import VendorsListing from "@/pages/vendors-listing";
+import VendorDetail from "@/pages/vendor-detail";
+import GuestCheckin from "@/pages/guest-checkin";
 
 function ProtectedRoute({ component: Component, adminOnly = false }: { component: React.ComponentType; adminOnly?: boolean }) {
   const { user, isLoading } = useAuth();
@@ -52,11 +60,22 @@ function Router() {
       <Route path="/themes/:slug/preview" component={ThemePreview} />
       <Route path="/themes/:slug" component={ThemeDetail} />
 
+      {/* Public vendor marketplace */}
+      <Route path="/vendors" component={VendorsListing} />
+      <Route path="/vendors/:slug" component={VendorDetail} />
+
+      {/* Public QR check-in */}
+      <Route path="/checkin/:invitationId/:rsvpId" component={GuestCheckin} />
+      <Route path="/checkin/:invitationId" component={GuestCheckin} />
+
       {/* Dashboard */}
       <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
       <Route path="/dashboard/invitations"><ProtectedRoute component={Dashboard} /></Route>
       <Route path="/dashboard/invitations/new"><ProtectedRoute component={InvitationEditor} /></Route>
       <Route path="/dashboard/invitations/:id/edit"><ProtectedRoute component={InvitationEditor} /></Route>
+      <Route path="/dashboard/billing"><ProtectedRoute component={DashboardBilling} /></Route>
+      <Route path="/dashboard/planner"><ProtectedRoute component={DashboardPlanner} /></Route>
+      <Route path="/dashboard/analytics"><ProtectedRoute component={DashboardAnalytics} /></Route>
 
       {/* Admin */}
       <Route path="/admin"><ProtectedRoute component={AdminDashboard} adminOnly /></Route>
@@ -66,6 +85,8 @@ function Router() {
       <Route path="/admin/themes/new"><ProtectedRoute component={AdminThemeBuilder} adminOnly /></Route>
       <Route path="/admin/themes/:id"><ProtectedRoute component={AdminThemeBuilder} adminOnly /></Route>
       <Route path="/admin/settings"><ProtectedRoute component={AdminSettings} adminOnly /></Route>
+      <Route path="/admin/payments"><ProtectedRoute component={AdminPayments} adminOnly /></Route>
+      <Route path="/admin/music"><ProtectedRoute component={AdminMusic} adminOnly /></Route>
 
       <Route component={NotFound} />
     </Switch>

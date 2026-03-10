@@ -6,7 +6,7 @@ WedSaas is a comprehensive SaaS platform for creating and managing digital weddi
 ## Architecture
 
 ### Stack
-- **Frontend**: React + Vite + TypeScript + TanStack Query + shadcn/ui + Wouter routing + Framer Motion
+- **Frontend**: React + Vite + TypeScript + TanStack Query + shadcn/ui + Wouter routing + Recharts + qrcode.react
 - **Backend**: Express.js + Passport.js (session auth) + Drizzle ORM
 - **Database**: PostgreSQL (Replit provisioned)
 - **Styling**: Tailwind CSS + Playfair Display serif for wedding headings
@@ -20,44 +20,67 @@ WedSaas is a comprehensive SaaS platform for creating and managing digital weddi
 
 ## Features
 
-### Public Theme Discovery
-1. **Themes Listing** (`/themes`) — Grid of all published themes with ratings, preview/review/use CTAs
-2. **Theme Detail** (`/themes/:slug`) — Hero mockup, description, suitedFor tags, features, reviews, sticky CTA, recommended themes
-3. **Theme Preview Live Demo** (`/themes/:slug/preview`) — Full wedding invitation rendered with demo data (Ahmad & Sari, 12 Desember 2027), 4 distinct visual styles, mobile/desktop device toggle, share button
+### Public Pages
+1. **Landing page** (`/`) — Hero, features, how-it-works, live theme cards from API, pricing, testimonials, FAQ; nav includes Tema + Vendor links
+2. **Themes Listing** (`/themes`) — Grid of all published themes with ratings, preview/review/use CTAs
+3. **Theme Detail** (`/themes/:slug`) — Hero mockup, description, suitedFor tags, features, reviews, sticky CTA
+4. **Theme Preview** (`/themes/:slug/preview`) — Full demo with mobile/desktop toggle, 11 sections, share button
+5. **Vendor Marketplace** (`/vendors`) — Filter by category (photographer/makeup/venue/etc.), search, vendor cards
+6. **Vendor Detail** (`/vendors/:slug`) — Cover image, bio, portfolio gallery, price range, WhatsApp/Instagram contact
+7. **Public Invitation** (`/invite/:slug` OR `/invitation/:slug`) — Full page with cover animation, countdown, RSVP, messages, gifts, gallery, share tracking
+8. **Guest QR Check-in** (`/checkin/:invitationId/:rsvpId`) — Public page that logs guest check-in via QR code
 
-### User-Facing
-1. **Landing page** — Hero, features, how-it-works, live theme cards from API, pricing, testimonials, FAQ
-2. **Auth** — Login/register with session-based passport-local auth
-3. **Dashboard** — Stats, invitation cards with share dialog (WhatsApp/Instagram/copy link), create/edit/delete
-4. **Invitation Editor** — 6-tab editor: Basic, Events, Media, Gallery, Digital Gifts, Theme
-5. **Public Invitation** (`/invite/:slug` OR `/invitation/:slug`) — Full page with cover/opening animation, countdown, couple info, RSVP form, guest messages, digital gifts, gallery, floating share button
+### User Dashboard (`/dashboard/*`)
+1. **Dashboard** — Stats overview, invitation cards with share dialog
+2. **Invitation Editor** — 7-tab editor: Basic, Events, Media, Gallery, Digital Gifts, RSVP & QR codes, Theme
+3. **RSVP & QR Tab** — Per-guest QR codes for day-of check-in, RSVP attendance summary
+4. **Wedding Planner** (`/dashboard/planner`) — Checklist (20 default items, categorized, progress bar) + Budget tracker (planned vs actual, bar chart, per-category)
+5. **Analytics** (`/dashboard/analytics`) — Invitation views chart, RSVP pie chart, share stats bar chart
+6. **Billing/Subscription** (`/dashboard/billing`) — Plan cards (Gratis/Premium/Bisnis), bank transfer checkout flow, payment history with status badges
 
 ### Admin Panel (`/admin/*`)
-1. **Admin Dashboard** — Stats overview, quick actions, recent invitations
+1. **Admin Dashboard** — Stats overview, quick actions
 2. **User Management** — List all users, change roles
-3. **Invitation Management** — List all invitations with view links
-4. **Theme Library** — Grid view of all themes, publish/unpublish/delete
-5. **Theme Builder** — Drag-and-drop canvas + block library + inspector + global settings
-6. **Site Settings** — SEO meta, webmaster tools, landing page content
+3. **Invitation Management** — All invitations
+4. **Theme Library** — Grid view, publish/unpublish/delete
+5. **Theme Builder** — Drag-and-drop canvas + blocks + inspector
+6. **Payment Management** (`/admin/payments`) — All payments table, approve/reject with reason, stats cards
+7. **Music Library** (`/admin/music`) — Add/edit/delete music tracks, toggle active status
+8. **Site Settings** — SEO meta, landing content
 
 ## Database Schema
 - `users` — Auth + role (user/admin)
-- `invitations` — Wedding invitation data + slug + status + settings + publishedAt
+- `invitations` — Wedding invitation data + slug + status + publishedAt
 - `rsvp_responses` — Guest RSVP entries
-- `guest_messages` — Guest messages/ucapan
-- `digital_gifts` — Bank account / e-wallet entries
-- `gallery_images` — Uploaded photo gallery
-- `wedding_themes` — Theme templates with globalSettings (badge, subtitle, suitedFor, features, coverImage)
-- `theme_blocks` — DnD-ordered blocks within a theme
-- `theme_reviews` — User reviews per theme (rating, comment, weddingDateLabel)
-- `invitation_views` — Per-view tracking (ip, device type, timestamp)
-- `site_settings` — Key/value store for site-wide settings
+- `guest_messages` — Guest messages
+- `digital_gifts` — Bank/e-wallet entries
+- `gallery_images` — Photo gallery
+- `wedding_themes` — Theme templates with globalSettings
+- `theme_blocks` — DnD blocks within themes
+- `theme_reviews` — Theme ratings & reviews
+- `invitation_views` — View tracking (ip, device, timestamp)
+- `site_settings` — Key/value site settings
+- `pricing_plans` — Free/Premium/Business plans with features list
+- `bank_accounts` — BCA/Mandiri/BNI bank transfer targets
+- `payments` — Invoice records with unique code, status (PENDING→WAITING_CONFIRMATION→PAID/REJECTED)
+- `subscriptions` — Active user subscriptions with plan + date range
+- `wedding_checklists` — Per-user checklist items with categories + due dates
+- `budget_items` — Per-user budget items with planned vs actual amounts
+- `vendor_categories` — Photographer/Videographer/Makeup/Dekorasi/Catering/Band/Venue
+- `vendors` — Vendor profiles with portfolio, pricing, contact, verified badge
+- `music_tracks` — YouTube/MP3 music tracks for invitation background music
+- `guest_checkins` — QR check-in records per guest
+- `share_tracking` — Share event tracking (whatsapp/copy_link/etc.)
 
 ## Seed Data (auto-created on first startup)
 - Admin: `admin@wedsaas.com` / `admin123456`
 - Demo user: `demo@wedsaas.com` / `demo123456`
-- Sample theme "Eternal Rose" with full block set
+- 4 demo themes: Classic Elegant, Minimal Modern, Romantic Floral, Luxury Gold
 - Sample invitation for demo user at `/invitation/reza-alya-2025`
+- 3 pricing plans: Gratis (free), Premium (Rp149k), Bisnis (Rp349k)
+- 3 bank accounts: BCA, Mandiri, BNI
+- 7 vendor categories + 6 sample vendors
+- 10 music tracks (wedding songs)
 - **4 demo themes** with distinct visual styles + 4 reviews each:
   - `classic-elegant` — dark bg #0a0806, gold #c9a96e, Playfair Display (Premium)
   - `minimal-modern` — white bg, navy #1a1a2e, Poppins (Free)

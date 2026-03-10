@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
+import { QRCodeSVG } from "qrcode.react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -405,6 +406,7 @@ export default function InvitationEditor() {
                 <TabsTrigger value="media" data-testid="tab-media">Media</TabsTrigger>
                 {currentInvId && <TabsTrigger value="gallery" data-testid="tab-gallery">Galeri</TabsTrigger>}
                 {currentInvId && <TabsTrigger value="gifts" data-testid="tab-gifts">Hadiah</TabsTrigger>}
+                {currentInvId && <TabsTrigger value="rsvp" data-testid="tab-rsvp">RSVP & QR</TabsTrigger>}
                 <TabsTrigger value="theme" data-testid="tab-theme">Tema</TabsTrigger>
               </TabsList>
 
@@ -624,6 +626,13 @@ export default function InvitationEditor() {
                 </TabsContent>
               )}
 
+              {/* RSVP & QR Codes */}
+              {currentInvId && (
+                <TabsContent value="rsvp">
+                  <RsvpQrTab invitationId={currentInvId} />
+                </TabsContent>
+              )}
+
               {/* Theme */}
               <TabsContent value="theme">
                 <Card>
@@ -682,5 +691,86 @@ export default function InvitationEditor() {
         </Form>
       </div>
     </DashboardLayout>
+  );
+}
+
+function RsvpQrTab({ invitationId }: { invitationId: string }) {
+  const { data: rsvps = [], isLoading } = useQuery({
+    queryKey: ["/api/invitations", invitationId, "rsvp"],
+    queryFn: async () => {
+      const res = await fetch(`/api/invitations/${invitationId}/rsvp`);
+      return res.json();
+    },
+  });
+
+  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
+
+  const getQrUrl = (rsvpId: string) =>
+    `${baseUrl}/checkin/${invitationId}/${rsvpId}`;
+
+  const attendingRsvps = rsvps.filter((r: any) => r.attendance === "attending" || r.attendance === "hadir");
+  const notAttending = rsvps.filter((r: any) => r.attendance === "not_attending" || r.attendance === "tidak_hadir");
+
+  if (isLoading) return <div className="py-10 text-center text-muted-foreground">Memuat data RSVP...</div>;
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Ringkasan RSVP</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-3 gap-4 text-center">
+            <div className="p-3 bg-muted rounded-lg">
+              <p className="text-2xl font-bold">{rsvps.length}</p>
+              <p className="text-xs text-muted-foreground">Total RSVP</p>
+            </div>
+            <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg">
+              <p className="text-2xl font-bold text-green-600">{attendingRsvps.length}</p>
+              <p className="text-xs text-muted-foreground">Akan Hadir</p>
+            </div>
+            <div className="p-3 bg-red-50 dark:bg-red-950/20 rounded-lg">
+              <p className="text-2xl font-bold text-red-500">{notAttending.length}</p>
+              <p className="text-xs text-muted-foreground">Tidak Hadir</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {rsvps.length === 0 ? (
+        <Card>
+          <CardContent className="py-10 text-center text-muted-foreground">
+            <p>Belum ada tamu yang mengisi RSVP</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">QR Code per Tamu</CardTitle>
+            <CardDescription>QR code untuk check-in masing-masing tamu di hari H</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {rsvps.map((rsvp: any) => {
+                const qrUrl = getQrUrl(rsvp.id);
+                const isAttending = rsvp.attendance === "attending" || rsvp.attendance === "hadir";
+                return (
+                  <div key={rsvp.id} className="border rounded-lg p-4 text-center space-y-2" data-testid={`card-rsvp-${rsvp.id}`}>
+                    <div className="flex items-center justify-center">
+                      <QRCodeSVG value={qrUrl} size={100} />
+                    </div>
+                    <p className="font-medium text-sm">{rsvp.guestName}</p>
+                    {rsvp.guestCount > 1 && <p className="text-xs text-muted-foreground">{rsvp.guestCount} tamu</p>}
+                    <Badge variant={isAttending ? "default" : "secondary"} className="text-xs">
+                      {isAttending ? "Hadir" : "Tidak Hadir"}
+                    </Badge>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 }
