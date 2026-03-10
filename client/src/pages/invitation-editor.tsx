@@ -21,11 +21,11 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
-  ArrowLeft, Save, Globe, Lock, ExternalLink, Plus, Trash2, Copy, CheckCircle, Heart
+  ArrowLeft, Save, Globe, Lock, ExternalLink, Plus, Trash2, Copy, CheckCircle, Heart, Music2, LayoutTemplate
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Invitation, WeddingTheme, DigitalGift, GalleryImage } from "@shared/schema";
+import type { Invitation, WeddingTheme, DigitalGift, GalleryImage, UserTemplate, MusicTrack } from "@shared/schema";
 
 const invSchema = z.object({
   brideName: z.string().min(2, "Nama mempelai wanita wajib diisi"),
@@ -260,6 +260,14 @@ export default function InvitationEditor() {
     queryKey: ["/api/themes"],
   });
 
+  const { data: musicTracks = [] } = useQuery<MusicTrack[]>({
+    queryKey: ["/api/public/music-tracks"],
+  });
+
+  const { data: userTemplates = [] } = useQuery<UserTemplate[]>({
+    queryKey: ["/api/user-templates"],
+  });
+
   const form = useForm<FormValues>({
     resolver: zodResolver(invSchema),
     defaultValues: {
@@ -290,14 +298,21 @@ export default function InvitationEditor() {
         receptionAddress: invitation.receptionAddress || "",
         mapsUrl: invitation.mapsUrl || "",
         musicUrl: invitation.musicUrl || "",
-        themeId: invitation.themeId || "",
+        themeId: (invitation as any).userTemplateId
+          ? `user:${(invitation as any).userTemplateId}`
+          : (invitation.themeId || ""),
         slug: invitation.slug || "",
       });
     }
   }, [invitation]);
 
   const createInv = useMutation({
-    mutationFn: (data: FormValues) => apiRequest("POST", "/api/invitations", data).then(r => r.json()),
+    mutationFn: (data: FormValues) => {
+      const { themeId, ...rest } = data;
+      const userTemplateId = themeId?.startsWith("user:") ? themeId.replace("user:", "") : null;
+      const realThemeId = userTemplateId ? "" : (themeId || "");
+      return apiRequest("POST", "/api/invitations", { ...rest, themeId: realThemeId, userTemplateId }).then(r => r.json());
+    },
     onSuccess: (inv) => {
       qc.invalidateQueries({ queryKey: ["/api/invitations"] });
       setCurrentInvId(inv.id);
@@ -310,7 +325,12 @@ export default function InvitationEditor() {
   });
 
   const updateInv = useMutation({
-    mutationFn: (data: FormValues) => apiRequest("PUT", `/api/invitations/${currentInvId}`, data).then(r => r.json()),
+    mutationFn: (data: FormValues) => {
+      const { themeId, ...rest } = data;
+      const userTemplateId = themeId?.startsWith("user:") ? themeId.replace("user:", "") : null;
+      const realThemeId = userTemplateId ? "" : (themeId || "");
+      return apiRequest("PUT", `/api/invitations/${currentInvId}`, { ...rest, themeId: realThemeId, userTemplateId }).then(r => r.json());
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/invitations"] });
       qc.invalidateQueries({ queryKey: ["/api/invitations", currentInvId] });
@@ -572,36 +592,91 @@ export default function InvitationEditor() {
 
               {/* Media */}
               <TabsContent value="media">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Media</CardTitle>
-                    <CardDescription>Cover dan musik latar undangan</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <FormField control={form.control} name="coverImage" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Foto Cover (URL)</FormLabel>
-                        <FormControl><Input placeholder="https://..." data-testid="input-cover-image" {...field} /></FormControl>
-                        <FormDescription>Foto utama yang tampil di halaman pembuka undangan</FormDescription>
-                        <FormMessage />
-                        {field.value && (
-                          <div className="mt-2 rounded-md overflow-hidden h-32 bg-muted">
-                            <img src={field.value} alt="Cover preview" className="w-full h-full object-cover" onError={() => {}} />
+                <div className="space-y-4">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Foto Cover</CardTitle>
+                      <CardDescription>Foto utama yang tampil di halaman pembuka undangan</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <FormField control={form.control} name="coverImage" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>URL Foto Cover</FormLabel>
+                          <FormControl><Input placeholder="https://..." data-testid="input-cover-image" {...field} /></FormControl>
+                          <FormMessage />
+                          {field.value && (
+                            <div className="mt-2 rounded-md overflow-hidden h-32 bg-muted">
+                              <img src={field.value} alt="Cover preview" className="w-full h-full object-cover" onError={() => {}} />
+                            </div>
+                          )}
+                        </FormItem>
+                      )} />
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Music2 className="w-4 h-4 text-primary" /> Musik Latar
+                      </CardTitle>
+                      <CardDescription>Pilih dari perpustakaan atau masukkan URL MP3 sendiri</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {musicTracks.length > 0 && (
+                        <div>
+                          <p className="text-sm font-medium mb-3">Pilih dari Perpustakaan</p>
+                          <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto pr-1">
+                            {musicTracks.map((track) => {
+                              const isSelected = form.watch("musicUrl") === track.audioUrl;
+                              return (
+                                <div
+                                  key={track.id}
+                                  onClick={() => form.setValue("musicUrl", isSelected ? "" : track.audioUrl)}
+                                  className={`flex items-center gap-3 p-2.5 rounded-md border cursor-pointer transition-colors ${isSelected ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
+                                  data-testid={`music-track-${track.id}`}
+                                >
+                                  <div className="w-10 h-10 rounded flex-shrink-0 bg-muted overflow-hidden">
+                                    {track.thumbnailUrl ? (
+                                      <img src={track.thumbnailUrl} alt={track.title} className="w-full h-full object-cover" />
+                                    ) : (
+                                      <div className="w-full h-full flex items-center justify-center">
+                                        <Music2 className="w-4 h-4 text-muted-foreground" />
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium text-foreground truncate">{track.title}</p>
+                                    <p className="text-xs text-muted-foreground truncate">{track.artist}</p>
+                                  </div>
+                                  {isSelected && <CheckCircle className="w-4 h-4 text-primary flex-shrink-0" />}
+                                </div>
+                              );
+                            })}
                           </div>
-                        )}
-                      </FormItem>
-                    )} />
-                    <Separator />
-                    <FormField control={form.control} name="musicUrl" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>URL Musik Latar (MP3)</FormLabel>
-                        <FormControl><Input placeholder="https://..." data-testid="input-music-url" {...field} /></FormControl>
-                        <FormDescription>Link ke file MP3 untuk musik latar undangan</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                  </CardContent>
-                </Card>
+                          <Separator className="mt-4" />
+                        </div>
+                      )}
+                      <FormField control={form.control} name="musicUrl" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>URL Musik Kustom (MP3 atau YouTube)</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="https://..."
+                              data-testid="input-music-url"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            {field.value && musicTracks.find(t => t.audioUrl === field.value)
+                              ? `✓ Dipilih dari perpustakaan: ${musicTracks.find(t => t.audioUrl === field.value)?.title}`
+                              : "Tempel URL MP3 langsung atau YouTube"}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
+                    </CardContent>
+                  </Card>
+                </div>
               </TabsContent>
 
               {/* Gallery */}
@@ -635,56 +710,97 @@ export default function InvitationEditor() {
 
               {/* Theme */}
               <TabsContent value="theme">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Pilih Tema</CardTitle>
-                    <CardDescription>Tema menentukan tampilan visual undangan Anda</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {themes.length === 0 ? (
-                      <p className="text-sm text-muted-foreground py-4 text-center">Belum ada tema tersedia. Hubungi admin.</p>
-                    ) : (
-                      <FormField control={form.control} name="themeId" render={({ field }) => (
-                        <FormItem>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                            <div
-                              className={`rounded-md border-2 p-4 cursor-pointer transition-colors ${!field.value ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
-                              onClick={() => field.onChange("")}
-                              data-testid="theme-option-default"
-                            >
-                              <div className="h-20 bg-gradient-to-br from-slate-100 to-slate-200 rounded flex items-center justify-center mb-2">
-                                <Heart className="w-6 h-6 text-slate-400" />
-                              </div>
-                              <p className="text-sm font-medium text-foreground">Default</p>
-                              <p className="text-xs text-muted-foreground">Tema standar minimalis</p>
+                <div className="space-y-4">
+                  {userTemplates.length > 0 && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <LayoutTemplate className="w-4 h-4 text-primary" /> Template Saya
+                        </CardTitle>
+                        <CardDescription>Template yang Anda buat sendiri di Template Builder</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <FormField control={form.control} name="themeId" render={({ field }) => (
+                          <FormItem>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {userTemplates.map(tpl => {
+                                const selectedKey = `user:${tpl.id}`;
+                                const isSelected = field.value === selectedKey;
+                                return (
+                                  <div
+                                    key={tpl.id}
+                                    className={`rounded-md border-2 p-4 cursor-pointer transition-colors ${isSelected ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+                                    onClick={() => field.onChange(isSelected ? "" : selectedKey)}
+                                    data-testid={`theme-option-user-${tpl.id}`}
+                                  >
+                                    <div className="h-16 bg-gradient-to-br from-violet-100 to-purple-50 rounded flex items-center justify-center mb-2">
+                                      <LayoutTemplate className="w-6 h-6 text-violet-400" />
+                                    </div>
+                                    <p className="text-sm font-medium text-foreground">{tpl.name}</p>
+                                    <p className="text-xs text-muted-foreground">Template Kustom</p>
+                                    {isSelected && <Badge className="mt-1 text-xs">Dipilih</Badge>}
+                                  </div>
+                                );
+                              })}
                             </div>
-                            {themes.map(theme => (
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Tema Galeri</CardTitle>
+                      <CardDescription>Tema siap pakai dari koleksi WedSaaS</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {themes.length === 0 ? (
+                        <p className="text-sm text-muted-foreground py-4 text-center">Belum ada tema tersedia.</p>
+                      ) : (
+                        <FormField control={form.control} name="themeId" render={({ field }) => (
+                          <FormItem>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                               <div
-                                key={theme.id}
-                                className={`rounded-md border-2 p-4 cursor-pointer transition-colors ${field.value === theme.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
-                                onClick={() => field.onChange(theme.id)}
-                                data-testid={`theme-option-${theme.id}`}
+                                className={`rounded-md border-2 p-4 cursor-pointer transition-colors ${!field.value || field.value.startsWith("user:") ? "border-border hover:border-primary/50" : ""} ${!field.value ? "border-primary bg-primary/5" : ""}`}
+                                onClick={() => field.onChange("")}
+                                data-testid="theme-option-default"
                               >
-                                {theme.thumbnailUrl ? (
-                                  <div className="h-20 rounded overflow-hidden mb-2">
-                                    <img src={theme.thumbnailUrl} alt={theme.name} className="w-full h-full object-cover" />
-                                  </div>
-                                ) : (
-                                  <div className="h-20 bg-gradient-to-br from-rose-100 to-pink-50 rounded flex items-center justify-center mb-2">
-                                    <Heart className="w-6 h-6 text-rose-400" />
-                                  </div>
-                                )}
-                                <p className="text-sm font-medium text-foreground">{theme.name}</p>
-                                {theme.description && <p className="text-xs text-muted-foreground truncate">{theme.description}</p>}
+                                <div className="h-20 bg-gradient-to-br from-slate-100 to-slate-200 rounded flex items-center justify-center mb-2">
+                                  <Heart className="w-6 h-6 text-slate-400" />
+                                </div>
+                                <p className="text-sm font-medium text-foreground">Default</p>
+                                <p className="text-xs text-muted-foreground">Tema standar minimalis</p>
                               </div>
-                            ))}
-                          </div>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                    )}
-                  </CardContent>
-                </Card>
+                              {themes.map(theme => (
+                                <div
+                                  key={theme.id}
+                                  className={`rounded-md border-2 p-4 cursor-pointer transition-colors ${field.value === theme.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+                                  onClick={() => field.onChange(theme.id)}
+                                  data-testid={`theme-option-${theme.id}`}
+                                >
+                                  {theme.thumbnailUrl ? (
+                                    <div className="h-20 rounded overflow-hidden mb-2">
+                                      <img src={theme.thumbnailUrl} alt={theme.name} className="w-full h-full object-cover" />
+                                    </div>
+                                  ) : (
+                                    <div className="h-20 bg-gradient-to-br from-rose-100 to-pink-50 rounded flex items-center justify-center mb-2">
+                                      <Heart className="w-6 h-6 text-rose-400" />
+                                    </div>
+                                  )}
+                                  <p className="text-sm font-medium text-foreground">{theme.name}</p>
+                                  {theme.description && <p className="text-xs text-muted-foreground truncate">{theme.description}</p>}
+                                </div>
+                              ))}
+                            </div>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
               </TabsContent>
             </Tabs>
           </form>

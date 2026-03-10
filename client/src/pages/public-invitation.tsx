@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Invitation, RsvpResponse, GuestMessage, DigitalGift, GalleryImage, WeddingTheme, ThemeBlock } from "@shared/schema";
+import type { Invitation, RsvpResponse, GuestMessage, DigitalGift, GalleryImage, WeddingTheme, ThemeBlock, UserTemplate, UserTemplateSection } from "@shared/schema";
 import { motion, AnimatePresence } from "framer-motion";
 
 type PublicData = {
@@ -27,6 +27,8 @@ type PublicData = {
   gallery: GalleryImage[];
   theme: WeddingTheme | null;
   blocks: ThemeBlock[];
+  userTemplate?: UserTemplate | null;
+  userTemplateSections?: UserTemplateSection[];
 };
 
 function useCountdown(targetDate: string | undefined) {
@@ -137,7 +139,7 @@ export default function PublicInvitation() {
     enabled: !!slug,
   });
 
-  const countdown = useCountdown(data?.invitation?.receptionDate || data?.invitation?.akadDate);
+  const countdown = useCountdown(data?.invitation?.receptionDate ?? data?.invitation?.akadDate ?? undefined);
 
   const rsvpForm = useForm<z.infer<typeof rsvpSchema>>({
     resolver: zodResolver(rsvpSchema),
@@ -233,7 +235,25 @@ export default function PublicInvitation() {
   }
 
   const inv = data.invitation;
-  const gs = (data.theme?.globalSettings as any) || {};
+
+  // If invitation has a user template, use its global settings; otherwise use theme settings
+  const utSections = data.userTemplateSections || [];
+  const utTemplate = data.userTemplate ?? null;
+  const utGlobalSettings = (utTemplate?.globalSettings as any) || null;
+
+  function isSectionVisible(sectionType: string): boolean {
+    if (!utTemplate) return true; // No user template = show all
+    const section = utSections.find(s => s.sectionType === sectionType);
+    if (!section) return false; // Not in template = hide
+    return section.isVisible !== false;
+  }
+
+  function getSectionContent(sectionType: string): Record<string, any> {
+    const section = utSections.find(s => s.sectionType === sectionType);
+    return (section?.content as any) || {};
+  }
+
+  const gs = utGlobalSettings || (data.theme?.globalSettings as any) || {};
   const fontHeading = gs.fontHeading || "'Playfair Display', serif";
   const primaryColor = gs.primaryColor || "#be9b7b";
   const bgColor = gs.backgroundColor || "#1a1008";
@@ -356,7 +376,7 @@ export default function PublicInvitation() {
           transition={{ duration: 0.8 }}
         >
           {/* Quote */}
-          {inv.quote && (
+          {inv.quote && isSectionVisible("quote") && (
             <section className="py-20 px-4 text-center" style={{ backgroundColor: `${bgColor}` }} data-testid="section-quote">
               <div className="max-w-2xl mx-auto">
                 <div className="text-4xl mb-6 opacity-30" style={{ color: primaryColor }}>"</div>
@@ -371,47 +391,49 @@ export default function PublicInvitation() {
           )}
 
           {/* Couple */}
-          <section className="py-20 px-4 text-center" style={{ backgroundColor: `${bgColor}ee` }} data-testid="section-couple">
-            <div className="max-w-2xl mx-auto">
-              <p className="text-xs uppercase tracking-[0.3em] opacity-50 mb-12">Mempelai</p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-10 sm:gap-16">
-                <div className="text-center">
-                  {inv.bridePhoto ? (
-                    <div className="w-36 h-36 rounded-full mx-auto mb-4 overflow-hidden border-2" style={{ borderColor: `${primaryColor}40` }}>
-                      <img src={inv.bridePhoto} alt={inv.brideName} className="w-full h-full object-cover" />
-                    </div>
-                  ) : (
-                    <div className="w-36 h-36 rounded-full mx-auto mb-4 bg-white/5 border-2 flex items-center justify-center" style={{ borderColor: `${primaryColor}40` }}>
-                      <User className="w-12 h-12 opacity-30" />
-                    </div>
-                  )}
-                  <h2 className="text-3xl font-bold" style={{ fontFamily: fontHeading, color: textColor }}>{inv.brideName}</h2>
-                </div>
+          {isSectionVisible("couple") && (
+            <section className="py-20 px-4 text-center" style={{ backgroundColor: `${bgColor}ee` }} data-testid="section-couple">
+              <div className="max-w-2xl mx-auto">
+                <p className="text-xs uppercase tracking-[0.3em] opacity-50 mb-12">Mempelai</p>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-10 sm:gap-16">
+                  <div className="text-center">
+                    {inv.bridePhoto ? (
+                      <div className="w-36 h-36 rounded-full mx-auto mb-4 overflow-hidden border-2" style={{ borderColor: `${primaryColor}40` }}>
+                        <img src={inv.bridePhoto} alt={inv.brideName} className="w-full h-full object-cover" />
+                      </div>
+                    ) : (
+                      <div className="w-36 h-36 rounded-full mx-auto mb-4 bg-white/5 border-2 flex items-center justify-center" style={{ borderColor: `${primaryColor}40` }}>
+                        <User className="w-12 h-12 opacity-30" />
+                      </div>
+                    )}
+                    <h2 className="text-3xl font-bold" style={{ fontFamily: fontHeading, color: textColor }}>{inv.brideName}</h2>
+                  </div>
 
-                <div className="flex flex-col items-center gap-3">
-                  <div className="h-px w-12 opacity-30" style={{ backgroundColor: primaryColor }} />
-                  <Heart className="w-8 h-8" style={{ color: primaryColor }} />
-                  <div className="h-px w-12 opacity-30" style={{ backgroundColor: primaryColor }} />
-                </div>
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="h-px w-12 opacity-30" style={{ backgroundColor: primaryColor }} />
+                    <Heart className="w-8 h-8" style={{ color: primaryColor }} />
+                    <div className="h-px w-12 opacity-30" style={{ backgroundColor: primaryColor }} />
+                  </div>
 
-                <div className="text-center">
-                  {inv.groomPhoto ? (
-                    <div className="w-36 h-36 rounded-full mx-auto mb-4 overflow-hidden border-2" style={{ borderColor: `${primaryColor}40` }}>
-                      <img src={inv.groomPhoto} alt={inv.groomName} className="w-full h-full object-cover" />
-                    </div>
-                  ) : (
-                    <div className="w-36 h-36 rounded-full mx-auto mb-4 bg-white/5 border-2 flex items-center justify-center" style={{ borderColor: `${primaryColor}40` }}>
-                      <User className="w-12 h-12 opacity-30" />
-                    </div>
-                  )}
-                  <h2 className="text-3xl font-bold" style={{ fontFamily: fontHeading, color: textColor }}>{inv.groomName}</h2>
+                  <div className="text-center">
+                    {inv.groomPhoto ? (
+                      <div className="w-36 h-36 rounded-full mx-auto mb-4 overflow-hidden border-2" style={{ borderColor: `${primaryColor}40` }}>
+                        <img src={inv.groomPhoto} alt={inv.groomName} className="w-full h-full object-cover" />
+                      </div>
+                    ) : (
+                      <div className="w-36 h-36 rounded-full mx-auto mb-4 bg-white/5 border-2 flex items-center justify-center" style={{ borderColor: `${primaryColor}40` }}>
+                        <User className="w-12 h-12 opacity-30" />
+                      </div>
+                    )}
+                    <h2 className="text-3xl font-bold" style={{ fontFamily: fontHeading, color: textColor }}>{inv.groomName}</h2>
+                  </div>
                 </div>
               </div>
-            </div>
-          </section>
+            </section>
+          )}
 
           {/* Countdown */}
-          {(inv.receptionDate || inv.akadDate) && (
+          {(inv.receptionDate || inv.akadDate) && isSectionVisible("countdown") && (
             <section className="py-20 px-4 text-center" style={{ backgroundColor: `${primaryColor}15` }} data-testid="section-countdown">
               <div className="max-w-xl mx-auto">
                 <p className="text-xs uppercase tracking-[0.3em] opacity-50 mb-10">Menuju Hari Bahagia</p>
@@ -435,7 +457,7 @@ export default function PublicInvitation() {
           )}
 
           {/* Events */}
-          {(inv.akadDate || inv.receptionDate) && (
+          {(inv.akadDate || inv.receptionDate) && isSectionVisible("events") && (
             <section className="py-20 px-4" style={{ backgroundColor: bgColor }} data-testid="section-events">
               <div className="max-w-2xl mx-auto">
                 <p className="text-xs uppercase tracking-[0.3em] opacity-50 mb-12 text-center">Detail Acara</p>
@@ -473,7 +495,7 @@ export default function PublicInvitation() {
           )}
 
           {/* Gallery */}
-          {data.gallery.length > 0 && (
+          {data.gallery.length > 0 && isSectionVisible("gallery") && (
             <section className="py-20 px-4" style={{ backgroundColor: `${bgColor}` }} data-testid="section-gallery">
               <div className="max-w-4xl mx-auto">
                 <p className="text-xs uppercase tracking-[0.3em] opacity-50 mb-12 text-center">Galeri</p>
@@ -489,7 +511,8 @@ export default function PublicInvitation() {
           )}
 
           {/* RSVP */}
-          <section className="py-20 px-4" style={{ backgroundColor: `${primaryColor}12` }} data-testid="section-rsvp">
+          {isSectionVisible("rsvp") && (
+            <section className="py-20 px-4" style={{ backgroundColor: `${primaryColor}12` }} data-testid="section-rsvp">
             <div className="max-w-lg mx-auto">
               <p className="text-xs uppercase tracking-[0.3em] opacity-50 mb-2 text-center">Konfirmasi Kehadiran</p>
               <h2 className="text-3xl font-bold text-center mb-10" style={{ fontFamily: fontHeading }}>RSVP</h2>
@@ -591,8 +614,10 @@ export default function PublicInvitation() {
               )}
             </div>
           </section>
+          )}
 
           {/* Messages */}
+          {isSectionVisible("messages") && (
           <section className="py-20 px-4" style={{ backgroundColor: bgColor }} data-testid="section-messages">
             <div className="max-w-lg mx-auto">
               <p className="text-xs uppercase tracking-[0.3em] opacity-50 mb-2 text-center">Doa & Ucapan</p>
@@ -656,9 +681,10 @@ export default function PublicInvitation() {
               </div>
             </div>
           </section>
+          )}
 
           {/* Gifts */}
-          {data.gifts.length > 0 && (
+          {data.gifts.length > 0 && isSectionVisible("gifts") && (
             <section className="py-20 px-4" style={{ backgroundColor: `${primaryColor}12` }} data-testid="section-gifts">
               <div className="max-w-lg mx-auto">
                 <p className="text-xs uppercase tracking-[0.3em] opacity-50 mb-2 text-center">Hadiah Pernikahan</p>
@@ -693,7 +719,7 @@ export default function PublicInvitation() {
           )}
 
           {/* Closing */}
-          <section className="py-24 px-4 text-center" style={{
+          {isSectionVisible("closing") && <section className="py-24 px-4 text-center" style={{
             background: inv.coverImage
               ? `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.8)), url(${inv.coverImage})`
               : `radial-gradient(ellipse at bottom, #3d1f15, #1a0f08)`,
@@ -712,7 +738,7 @@ export default function PublicInvitation() {
               <Heart className="w-5 h-5" style={{ color: primaryColor }} />
               <div className="h-px w-16" style={{ backgroundColor: `${primaryColor}60` }} />
             </div>
-          </section>
+          </section>}
         </motion.div>
       )}
     </div>

@@ -37,6 +37,7 @@ export const invitations = pgTable("invitations", {
   status: text("status").notNull().default("draft"),
   publishedAt: timestamp("published_at"),
   themeId: varchar("theme_id"),
+  userTemplateId: varchar("user_template_id"),
   settings: jsonb("settings").default({}),
   openedCount: integer("opened_count").default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -133,6 +134,173 @@ export const siteSettings = pgTable("site_settings", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// ─── PRICING & PAYMENT ────────────────────────────────────────────────────────
+export const pricingPlans = pgTable("pricing_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  price: integer("price").notNull().default(0),
+  maxInvitations: integer("max_invitations").default(1),
+  features: jsonb("features").default([]),
+  isActive: boolean("is_active").default(true),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const bankAccounts = pgTable("bank_accounts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  bankName: text("bank_name").notNull(),
+  accountName: text("account_name").notNull(),
+  accountNumber: text("account_number").notNull(),
+  logoUrl: text("logo_url"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const payments = pgTable("payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  pricingPlanId: varchar("pricing_plan_id").notNull().references(() => pricingPlans.id),
+  invoiceNumber: text("invoice_number").notNull().unique(),
+  amount: integer("amount").notNull(),
+  uniqueCode: integer("unique_code").notNull().default(0),
+  finalAmount: integer("final_amount").notNull(),
+  paymentMethod: text("payment_method").notNull().default("BANK_TRANSFER"),
+  status: text("status").notNull().default("PENDING"),
+  bankAccountId: varchar("bank_account_id").references(() => bankAccounts.id),
+  transferProofUrl: text("transfer_proof_url"),
+  paidAt: timestamp("paid_at"),
+  rejectedReason: text("rejected_reason"),
+  adminNotes: text("admin_notes"),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const subscriptions = pgTable("subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  pricingPlanId: varchar("pricing_plan_id").notNull().references(() => pricingPlans.id),
+  paymentId: varchar("payment_id").references(() => payments.id),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date"),
+  status: text("status").notNull().default("active"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ─── MUSIC ────────────────────────────────────────────────────────────────────
+export const musicTracks = pgTable("music_tracks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  artist: text("artist").notNull(),
+  sourceType: text("source_type").notNull().default("mp3"),
+  audioUrl: text("audio_url").notNull(),
+  thumbnailUrl: text("thumbnail_url"),
+  duration: integer("duration"),
+  isActive: boolean("is_active").default(true),
+  addedBy: varchar("added_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ─── QR CHECK-IN ──────────────────────────────────────────────────────────────
+export const guestCheckins = pgTable("guest_checkins", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invitationId: varchar("invitation_id").notNull().references(() => invitations.id),
+  rsvpId: varchar("rsvp_id").references(() => rsvpResponses.id),
+  guestName: text("guest_name").notNull(),
+  checkinTime: timestamp("checkin_time").defaultNow().notNull(),
+  notes: text("notes"),
+});
+
+// ─── SHARE TRACKING ───────────────────────────────────────────────────────────
+export const shareTracking = pgTable("share_tracking", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invitationId: varchar("invitation_id").notNull().references(() => invitations.id),
+  platform: text("platform").notNull().default("other"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ─── USER TEMPLATES ───────────────────────────────────────────────────────────
+export const userTemplates = pgTable("user_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  baseThemeId: varchar("base_theme_id"),
+  globalSettings: jsonb("global_settings").default({}),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const userTemplateSections = pgTable("user_template_sections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").notNull().references(() => userTemplates.id),
+  sectionType: text("section_type").notNull(),
+  title: text("title"),
+  isVisible: boolean("is_visible").default(true),
+  sortOrder: integer("sort_order").default(0),
+  content: jsonb("content").default({}),
+  style: jsonb("style").default({}),
+});
+
+// ─── WEDDING PLANNER (kept for DB compat, not exposed in UI) ─────────────────
+export const weddingChecklists = pgTable("wedding_checklists", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  invitationId: varchar("invitation_id").references(() => invitations.id),
+  title: text("title").notNull(),
+  category: text("category").notNull().default("Lainnya"),
+  isDone: boolean("is_done").default(false),
+  dueDate: text("due_date"),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const budgetItems = pgTable("budget_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  invitationId: varchar("invitation_id").references(() => invitations.id),
+  category: text("category").notNull().default("Lainnya"),
+  itemName: text("item_name").notNull(),
+  plannedAmount: integer("planned_amount").notNull().default(0),
+  actualAmount: integer("actual_amount").default(0),
+  isPaid: boolean("is_paid").default(false),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ─── VENDORS (kept for DB compat, not exposed in UI) ─────────────────────────
+export const vendorCategories = pgTable("vendor_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  icon: text("icon").default("📸"),
+  description: text("description"),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const vendors = pgTable("vendors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id),
+  categoryId: varchar("category_id").references(() => vendorCategories.id),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  location: text("location"),
+  bio: text("bio"),
+  coverImage: text("cover_image"),
+  portfolioUrls: jsonb("portfolio_urls").default([]),
+  priceMin: integer("price_min").default(0),
+  priceMax: integer("price_max").default(0),
+  priceUnit: text("price_unit").default("package"),
+  phone: text("phone"),
+  instagram: text("instagram"),
+  website: text("website"),
+  isVerified: boolean("is_verified").default(false),
+  isActive: boolean("is_active").default(true),
+  avgRating: integer("avg_rating").default(0),
+  reviewCount: integer("review_count").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ─── INSERT SCHEMAS ───────────────────────────────────────────────────────────
 export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
   username: true,
@@ -183,6 +351,17 @@ export const insertThemeReviewSchema = createInsertSchema(themeReviews).omit({
   createdAt: true,
 });
 
+export const insertPricingPlanSchema = createInsertSchema(pricingPlans).omit({ id: true, createdAt: true });
+export const insertBankAccountSchema = createInsertSchema(bankAccounts).omit({ id: true, createdAt: true });
+export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true, createdAt: true });
+export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true });
+export const insertMusicTrackSchema = createInsertSchema(musicTracks).omit({ id: true, createdAt: true });
+export const insertGuestCheckinSchema = createInsertSchema(guestCheckins).omit({ id: true, checkinTime: true });
+export const insertShareTrackingSchema = createInsertSchema(shareTracking).omit({ id: true, createdAt: true });
+export const insertUserTemplateSchema = createInsertSchema(userTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertUserTemplateSectionSchema = createInsertSchema(userTemplateSections).omit({ id: true });
+
+// ─── TYPES ────────────────────────────────────────────────────────────────────
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type Invitation = typeof invitations.$inferSelect;
@@ -203,6 +382,23 @@ export type ThemeReview = typeof themeReviews.$inferSelect;
 export type InsertThemeReview = z.infer<typeof insertThemeReviewSchema>;
 export type InvitationView = typeof invitationViews.$inferSelect;
 export type SiteSetting = typeof siteSettings.$inferSelect;
+export type PricingPlan = typeof pricingPlans.$inferSelect;
+export type InsertPricingPlan = z.infer<typeof insertPricingPlanSchema>;
+export type BankAccount = typeof bankAccounts.$inferSelect;
+export type InsertBankAccount = z.infer<typeof insertBankAccountSchema>;
+export type Payment = typeof payments.$inferSelect;
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+export type Subscription = typeof subscriptions.$inferSelect;
+export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
+export type MusicTrack = typeof musicTracks.$inferSelect;
+export type InsertMusicTrack = z.infer<typeof insertMusicTrackSchema>;
+export type GuestCheckin = typeof guestCheckins.$inferSelect;
+export type InsertGuestCheckin = z.infer<typeof insertGuestCheckinSchema>;
+export type ShareTracking = typeof shareTracking.$inferSelect;
+export type UserTemplate = typeof userTemplates.$inferSelect;
+export type InsertUserTemplate = z.infer<typeof insertUserTemplateSchema>;
+export type UserTemplateSection = typeof userTemplateSections.$inferSelect;
+export type InsertUserTemplateSection = z.infer<typeof insertUserTemplateSectionSchema>;
 
 export type ThemeGlobalSettings = {
   fontHeading?: string;
@@ -248,182 +444,3 @@ export type ThemeWithStats = WeddingTheme & {
   reviewCount: number;
   reviews?: ThemeReview[];
 };
-
-// ─── PRICING & PAYMENT ────────────────────────────────────────────────────────
-export const pricingPlans = pgTable("pricing_plans", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  slug: text("slug").notNull().unique(),
-  price: integer("price").notNull().default(0),
-  maxInvitations: integer("max_invitations").default(1),
-  features: jsonb("features").default([]),
-  isActive: boolean("is_active").default(true),
-  sortOrder: integer("sort_order").default(0),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const bankAccounts = pgTable("bank_accounts", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  bankName: text("bank_name").notNull(),
-  accountName: text("account_name").notNull(),
-  accountNumber: text("account_number").notNull(),
-  logoUrl: text("logo_url"),
-  isActive: boolean("is_active").default(true),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const payments = pgTable("payments", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id),
-  pricingPlanId: varchar("pricing_plan_id").notNull().references(() => pricingPlans.id),
-  invoiceNumber: text("invoice_number").notNull().unique(),
-  amount: integer("amount").notNull(),
-  uniqueCode: integer("unique_code").notNull().default(0),
-  finalAmount: integer("final_amount").notNull(),
-  paymentMethod: text("payment_method").notNull().default("BANK_TRANSFER"),
-  status: text("status").notNull().default("PENDING"),
-  bankAccountId: varchar("bank_account_id").references(() => bankAccounts.id),
-  transferProofUrl: text("transfer_proof_url"),
-  paidAt: timestamp("paid_at"),
-  rejectedReason: text("rejected_reason"),
-  expiresAt: timestamp("expires_at").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const subscriptions = pgTable("subscriptions", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id),
-  pricingPlanId: varchar("pricing_plan_id").notNull().references(() => pricingPlans.id),
-  paymentId: varchar("payment_id").references(() => payments.id),
-  startDate: timestamp("start_date").notNull(),
-  endDate: timestamp("end_date"),
-  status: text("status").notNull().default("active"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-// ─── WEDDING PLANNER ──────────────────────────────────────────────────────────
-export const weddingChecklists = pgTable("wedding_checklists", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id),
-  invitationId: varchar("invitation_id").references(() => invitations.id),
-  title: text("title").notNull(),
-  category: text("category").notNull().default("Lainnya"),
-  isDone: boolean("is_done").default(false),
-  dueDate: text("due_date"),
-  sortOrder: integer("sort_order").default(0),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const budgetItems = pgTable("budget_items", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id),
-  invitationId: varchar("invitation_id").references(() => invitations.id),
-  category: text("category").notNull().default("Lainnya"),
-  itemName: text("item_name").notNull(),
-  plannedAmount: integer("planned_amount").notNull().default(0),
-  actualAmount: integer("actual_amount").default(0),
-  isPaid: boolean("is_paid").default(false),
-  notes: text("notes"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-// ─── VENDORS ─────────────────────────────────────────────────────────────────
-export const vendorCategories = pgTable("vendor_categories", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  slug: text("slug").notNull().unique(),
-  icon: text("icon").default("📸"),
-  description: text("description"),
-  sortOrder: integer("sort_order").default(0),
-});
-
-export const vendors = pgTable("vendors", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id),
-  categoryId: varchar("category_id").references(() => vendorCategories.id),
-  name: text("name").notNull(),
-  slug: text("slug").notNull().unique(),
-  location: text("location"),
-  bio: text("bio"),
-  coverImage: text("cover_image"),
-  portfolioUrls: jsonb("portfolio_urls").default([]),
-  priceMin: integer("price_min").default(0),
-  priceMax: integer("price_max").default(0),
-  priceUnit: text("price_unit").default("package"),
-  phone: text("phone"),
-  instagram: text("instagram"),
-  website: text("website"),
-  isVerified: boolean("is_verified").default(false),
-  isActive: boolean("is_active").default(true),
-  avgRating: integer("avg_rating").default(0),
-  reviewCount: integer("review_count").default(0),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-// ─── MUSIC ────────────────────────────────────────────────────────────────────
-export const musicTracks = pgTable("music_tracks", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  title: text("title").notNull(),
-  artist: text("artist").notNull(),
-  sourceType: text("source_type").notNull().default("mp3"),
-  audioUrl: text("audio_url").notNull(),
-  thumbnailUrl: text("thumbnail_url"),
-  duration: integer("duration"),
-  isActive: boolean("is_active").default(true),
-  addedBy: varchar("added_by").references(() => users.id),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-// ─── QR CHECK-IN ──────────────────────────────────────────────────────────────
-export const guestCheckins = pgTable("guest_checkins", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  invitationId: varchar("invitation_id").notNull().references(() => invitations.id),
-  rsvpId: varchar("rsvp_id").references(() => rsvpResponses.id),
-  guestName: text("guest_name").notNull(),
-  checkinTime: timestamp("checkin_time").defaultNow().notNull(),
-  notes: text("notes"),
-});
-
-// ─── SHARE TRACKING ───────────────────────────────────────────────────────────
-export const shareTracking = pgTable("share_tracking", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  invitationId: varchar("invitation_id").notNull().references(() => invitations.id),
-  platform: text("platform").notNull().default("other"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-// ─── INSERT SCHEMAS ───────────────────────────────────────────────────────────
-export const insertPricingPlanSchema = createInsertSchema(pricingPlans).omit({ id: true, createdAt: true });
-export const insertBankAccountSchema = createInsertSchema(bankAccounts).omit({ id: true, createdAt: true });
-export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true, createdAt: true });
-export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true });
-export const insertChecklistSchema = createInsertSchema(weddingChecklists).omit({ id: true, createdAt: true });
-export const insertBudgetItemSchema = createInsertSchema(budgetItems).omit({ id: true, createdAt: true });
-export const insertVendorCategorySchema = createInsertSchema(vendorCategories).omit({ id: true });
-export const insertVendorSchema = createInsertSchema(vendors).omit({ id: true, createdAt: true });
-export const insertMusicTrackSchema = createInsertSchema(musicTracks).omit({ id: true, createdAt: true });
-export const insertGuestCheckinSchema = createInsertSchema(guestCheckins).omit({ id: true, checkinTime: true });
-export const insertShareTrackingSchema = createInsertSchema(shareTracking).omit({ id: true, createdAt: true });
-
-// ─── TYPES ────────────────────────────────────────────────────────────────────
-export type PricingPlan = typeof pricingPlans.$inferSelect;
-export type InsertPricingPlan = z.infer<typeof insertPricingPlanSchema>;
-export type BankAccount = typeof bankAccounts.$inferSelect;
-export type InsertBankAccount = z.infer<typeof insertBankAccountSchema>;
-export type Payment = typeof payments.$inferSelect;
-export type InsertPayment = z.infer<typeof insertPaymentSchema>;
-export type Subscription = typeof subscriptions.$inferSelect;
-export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
-export type WeddingChecklist = typeof weddingChecklists.$inferSelect;
-export type InsertChecklist = z.infer<typeof insertChecklistSchema>;
-export type BudgetItem = typeof budgetItems.$inferSelect;
-export type InsertBudgetItem = z.infer<typeof insertBudgetItemSchema>;
-export type VendorCategory = typeof vendorCategories.$inferSelect;
-export type InsertVendorCategory = z.infer<typeof insertVendorCategorySchema>;
-export type Vendor = typeof vendors.$inferSelect;
-export type InsertVendor = z.infer<typeof insertVendorSchema>;
-export type MusicTrack = typeof musicTracks.$inferSelect;
-export type InsertMusicTrack = z.infer<typeof insertMusicTrackSchema>;
-export type GuestCheckin = typeof guestCheckins.$inferSelect;
-export type InsertGuestCheckin = z.infer<typeof insertGuestCheckinSchema>;
-export type ShareTracking = typeof shareTracking.$inferSelect;

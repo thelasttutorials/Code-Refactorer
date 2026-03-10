@@ -16,13 +16,101 @@ import {
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Heart, Plus, Eye, Edit2, Trash2, MoreHorizontal, Globe, Lock, Copy, ExternalLink, Share2, CheckCircle } from "lucide-react";
+import {
+  Heart, Plus, Eye, Edit2, Trash2, MoreHorizontal, Globe, Lock, Copy,
+  ExternalLink, Share2, CheckCircle, Crown, Clock, AlertTriangle, Star,
+} from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Invitation } from "@shared/schema";
+import type { Invitation, Subscription, PricingPlan } from "@shared/schema";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
+
+type SubWithPlan = Subscription & { plan?: PricingPlan };
+
+function SubscriptionBanner({ sub }: { sub: SubWithPlan | null }) {
+  if (!sub) {
+    return (
+      <div className="flex items-center gap-3 p-3 bg-muted rounded-lg border border-border mb-6" data-testid="banner-subscription">
+        <div className="w-8 h-8 rounded-full bg-muted-foreground/10 flex items-center justify-center flex-shrink-0">
+          <Star className="w-4 h-4 text-muted-foreground" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-foreground">Paket Gratis</p>
+          <p className="text-xs text-muted-foreground">Upgrade untuk fitur lengkap tanpa batasan</p>
+        </div>
+        <Link href="/dashboard/billing">
+          <Button size="sm" variant="outline" className="text-xs h-7 flex-shrink-0" data-testid="button-upgrade-plan">
+            Upgrade Sekarang
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  const now = new Date();
+  const isExpired = sub.endDate && new Date(sub.endDate) < now;
+  const isActive = sub.status === "active" && !isExpired;
+  const isPendingPayment = !isActive && !isExpired;
+
+  if (isExpired) {
+    return (
+      <div className="flex items-center gap-3 p-3 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-900 mb-6" data-testid="banner-subscription">
+        <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+          <AlertTriangle className="w-4 h-4 text-red-600" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-red-700 dark:text-red-400">Langganan Kadaluarsa</p>
+          <p className="text-xs text-red-600/70">Paket {sub.plan?.name} Anda telah habis masa berlakunya</p>
+        </div>
+        <Link href="/dashboard/billing">
+          <Button size="sm" className="text-xs h-7 bg-red-600 hover:bg-red-700 flex-shrink-0" data-testid="button-renew-plan">
+            Perpanjang
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  if (isActive) {
+    return (
+      <div className="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900 mb-6" data-testid="banner-subscription">
+        <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
+          <Crown className="w-4 h-4 text-green-600" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-green-700 dark:text-green-400">
+            {sub.plan?.name} Aktif
+          </p>
+          <p className="text-xs text-green-600/70">
+            {sub.endDate
+              ? `Berlaku sampai ${format(new Date(sub.endDate), "d MMMM yyyy", { locale: idLocale })}`
+              : "Berlaku selamanya"}
+          </p>
+        </div>
+        <Badge className="bg-green-100 text-green-700 border-green-200 text-xs">Aktif</Badge>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-3 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-900 mb-6" data-testid="banner-subscription">
+      <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+        <Clock className="w-4 h-4 text-amber-600" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-amber-700 dark:text-amber-400">Menunggu Verifikasi</p>
+        <p className="text-xs text-amber-600/70">Pembayaran Anda sedang dalam proses verifikasi oleh admin</p>
+      </div>
+      <Link href="/dashboard/billing">
+        <Button size="sm" variant="outline" className="text-xs h-7 border-amber-300 text-amber-700 hover:bg-amber-50 flex-shrink-0" data-testid="button-check-payment">
+          Cek Status
+        </Button>
+      </Link>
+    </div>
+  );
+}
 
 function ShareDialog({ inv, open, onClose }: { inv: Invitation; open: boolean; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
@@ -234,18 +322,22 @@ function InvitationCard({ inv }: { inv: Invitation }) {
 
 export default function Dashboard() {
   const { user } = useAuth();
+
   const { data: invitations, isLoading } = useQuery<Invitation[]>({
     queryKey: ["/api/invitations"],
   });
 
+  const { data: subscription } = useQuery<SubWithPlan | null>({
+    queryKey: ["/api/subscription"],
+  });
+
   const published = invitations?.filter(i => i.status === "published").length || 0;
-  const draft = invitations?.filter(i => i.status === "draft").length || 0;
   const totalOpened = invitations?.reduce((s, i) => s + (i.openedCount || 0), 0) || 0;
 
   return (
     <DashboardLayout>
       <div className="p-6 max-w-5xl mx-auto">
-        <div className="flex items-center justify-between gap-4 mb-8">
+        <div className="flex items-center justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-foreground">
               Halo, {user?.fullName || user?.username}
@@ -258,6 +350,9 @@ export default function Dashboard() {
             </Button>
           </Link>
         </div>
+
+        {/* Subscription Status */}
+        <SubscriptionBanner sub={subscription ?? null} />
 
         {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">

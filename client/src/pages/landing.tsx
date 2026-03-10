@@ -28,7 +28,6 @@ function Navbar() {
           <a href="#features" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Fitur</a>
           <a href="#howit" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Cara Kerja</a>
           <Link href="/themes" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Tema</Link>
-          <Link href="/vendors" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Vendor</Link>
           <a href="#pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Harga</a>
           <a href="#faq" className="text-sm text-muted-foreground hover:text-foreground transition-colors">FAQ</a>
         </div>

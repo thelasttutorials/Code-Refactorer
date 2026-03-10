@@ -1,0 +1,446 @@
+Saya ingin kamu melakukan refactor besar pada project WedSaaS yang sudah ada.
+
+Tujuan utama:
+1. hapus fitur yang tidak relevan dan hanya membebani aplikasi
+2. fokuskan WedSaaS menjadi platform SaaS undangan pernikahan digital yang benar-benar usable
+3. tambahkan admin payment management
+4. tambahkan user template builder untuk membuat template undangan sendiri
+5. tambahkan fitur musik custom per template
+6. audit seluruh script, flow, dan data agar aplikasi benar-benar bisa dipakai secara nyata
+
+PENTING:
+- gunakan codebase yang sudah ada, jangan bikin ulang dari nol
+- refactor seperlunya
+- jangan hanya memperbaiki UI
+- fokus pada flow yang benar-benar aktif
+- hapus dead feature, dummy logic, dan mock flow yang tidak perlu
+- hasil akhir harus lebih sederhana, lebih fokus, dan lebih usable
+
+==================================================
+BAGIAN 1 — HAPUS FITUR YANG TIDAK DIPERLUKAN
+==================================================
+
+Hapus seluruh fitur dan menu berikut dari project:
+
+1. Vendor / admin vendor / halaman vendor
+2. Analitik / analytics jika masih dummy atau tidak benar-benar akurat
+3. Perencana Nikah / wedding planner / checklist planner
+
+Yang harus dilakukan:
+- hapus menu sidebar dan navbar yang terkait
+- hapus routing/page yang terkait
+- hapus komponen yang tidak dipakai lagi
+- hapus service, state, mock data, dummy logic, dan database references yang hanya dipakai fitur ini
+- rapikan layout dashboard setelah menu dihapus
+- pastikan tidak ada broken import, broken route, atau tombol mengarah ke fitur yang sudah dihapus
+
+Tujuan:
+aplikasi menjadi lebih fokus pada core SaaS undangan digital, bukan penuh fitur setengah jadi.
+
+==================================================
+BAGIAN 2 — RAPATKAN FOKUS PRODUK
+==================================================
+
+Setelah fitur di atas dihapus, fokuskan aplikasi hanya pada fitur inti berikut:
+
+USER:
+- login/register
+- dashboard
+- invitation list
+- create invitation
+- edit invitation
+- publish/unpublish invitation
+- public invitation page
+- RSVP
+- guest messages
+- digital gift
+- gift confirmation
+- gallery
+- template/theme selection
+- custom template builder
+- custom music per invitation/template
+- subscription/plan basic
+- account settings
+
+ADMIN:
+- users
+- invitations
+- payments/subscriptions
+- marketing/site settings jika sudah ada
+- theme/template management
+- payment status management
+- SEO/webmaster settings jika sudah ada dan aktif
+
+==================================================
+BAGIAN 3 — TAMBAHKAN ADMIN PAYMENT MANAGEMENT
+==================================================
+
+Sekarang tambahkan fitur admin untuk mengelola status pembayaran user secara nyata.
+
+Admin harus bisa melihat untuk setiap user / subscription / invitation:
+- status belum bayar
+- status menunggu verifikasi
+- status lunas
+- status gagal
+- status expired
+- plan yang digunakan
+- tanggal bayar
+- tanggal aktif
+- tanggal expired
+- nominal pembayaran
+- metode pembayaran placeholder/basic
+- bukti pembayaran jika ada upload
+- catatan admin
+
+Buat halaman admin baru:
+- Payment Management
+- Payment Detail
+- Manual Verification
+
+Admin harus bisa:
+1. melihat semua transaksi / pembayaran
+2. filter berdasarkan status
+3. search berdasarkan nama user / email / invitation
+4. membuka detail pembayaran
+5. mengubah status pembayaran:
+   - unpaid
+   - pending
+   - paid
+   - failed
+   - expired
+6. memberi catatan admin
+7. melihat plan user
+8. menentukan apakah invitation/user sudah aktif premium atau belum
+
+Jika payment gateway belum ada:
+- buat flow manual verification yang usable
+- jangan pura-pura seolah payment gateway sudah aktif penuh
+- gunakan struktur yang siap dihubungkan nanti
+
+Tambahkan status badge yang jelas dan rapi.
+
+==================================================
+BAGIAN 4 — TAMPILKAN STATUS LUNAS / BELUM BAYAR DI USER
+==================================================
+
+Dashboard user juga harus bisa melihat status langganannya secara jelas.
+
+User harus bisa melihat:
+- plan saat ini
+- status pembayaran
+- aktif sampai kapan
+- apakah invitation premium aktif atau tidak
+- fitur yang terkunci jika belum bayar
+
+Jika user belum bayar:
+- tampilkan badge / banner halus
+- tampilkan CTA untuk upgrade / konfirmasi pembayaran
+
+Jika user sudah lunas:
+- tampilkan status aktif dengan jelas
+
+==================================================
+BAGIAN 5 — TAMBAHKAN USER TEMPLATE BUILDER
+==================================================
+
+Sekarang tambahkan fitur baru untuk user:
+user bisa membuat template undangan sendiri dari template builder yang disediakan.
+
+PENTING:
+- ini bukan hanya memilih template
+- user harus bisa mengkreasikan template sendiri
+- tetapi gunakan sistem builder yang realistis dan stabil, bukan terlalu rumit
+
+Buat fitur baru:
+- My Templates
+- Create Template
+- Edit Template
+- Preview Template
+
+User harus bisa:
+1. membuat template custom miliknya sendiri
+2. memberi nama template
+3. memilih base template/theme awal
+4. mengatur urutan section
+5. mengaktifkan/nonaktifkan section
+6. mengedit teks section
+7. mengedit warna dasar
+8. mengedit font heading/body dari preset yang disediakan
+9. mengatur style button
+10. memilih layout section dari opsi yang disediakan
+11. menyimpan template
+12. menggunakan template itu untuk invitation miliknya
+
+Jangan buat builder terlalu liar.
+Gunakan pendekatan:
+- section-based builder
+- konfigurasi per section
+- re-order section
+- show/hide section
+- style presets
+- content editing
+
+==================================================
+BAGIAN 6 — SECTION YANG BISA DIKREASIKAN USER
+==================================================
+
+User minimal bisa mengatur section berikut di template builder:
+
+- Opening Cover
+- Couple Section
+- Quote Section
+- Countdown
+- Event Details
+- Maps
+- Gallery
+- RSVP
+- Guest Messages
+- Digital Gift
+- Closing Message
+- Music Control
+
+Untuk setiap section, user bisa:
+- show/hide
+- ubah judul
+- ubah subjudul
+- ubah text/content
+- ubah background style dari pilihan yang disediakan
+- ubah alignment
+- ubah spacing dasar
+- ubah urutan tampil
+
+Jika ada section yang bergantung fitur aktif (mis. RSVP, gift, guest messages), pastikan:
+- section hanya benar-benar berjalan jika fiturnya aktif
+- jika fitur aktif, builder harus bisa memunculkannya
+- jika fitur tidak aktif, tampilkan state yang jelas
+
+==================================================
+BAGIAN 7 — TAMBAHKAN CUSTOM MUSIC PER TEMPLATE / INVITATION
+==================================================
+
+Tambahkan fitur musik custom.
+
+User harus bisa:
+- upload file musik sendiri
+atau
+- memasukkan URL musik jika flow itu lebih aman
+- memilih musik untuk template / invitation
+- preview musik
+- hapus/ganti musik
+- menampilkan kontrol musik di halaman invitation
+
+Admin juga bisa melihat / mengelola jika perlu.
+
+Kebutuhan:
+- musik tersimpan per invitation atau per custom template
+- public invitation page bisa memutar musik sesuai pilihan user
+- music control UI elegan, simpel, dan tidak mengganggu
+- autoplay mengikuti kebijakan browser secara aman
+- jika autoplay tidak memungkinkan, tampilkan tombol play yang jelas
+
+Jika menggunakan upload:
+- simpan file ke Supabase Storage
+- simpan metadata file ke database
+
+==================================================
+BAGIAN 8 — HUBUNGKAN TEMPLATE BUILDER KE INVITATION
+==================================================
+
+Pastikan custom template builder benar-benar terhubung ke invitation.
+
+Flow yang diinginkan:
+1. user membuat template custom
+2. user menyimpan template
+3. user memilih template itu untuk invitation tertentu
+4. halaman public invitation membaca template tersebut
+5. renderer undangan merender section sesuai konfigurasi template user
+
+Jika user tidak punya template custom:
+- gunakan default theme/template
+
+Jika user memilih template custom:
+- public page harus benar-benar berubah sesuai template itu
+- bukan hanya warna berubah
+
+==================================================
+BAGIAN 9 — AUDIT TOTAL SCRIPT DAN FLOW
+==================================================
+
+Sekarang lakukan audit total seluruh script project dan perbaiki sampai aplikasi benar-benar usable.
+
+Audit semua:
+- routes
+- page rendering
+- services
+- hooks
+- state management
+- auth flow
+- Supabase queries
+- storage uploads
+- form submit
+- broken imports
+- broken links
+- dead UI
+- dummy stats
+- mock data yang bentrok
+- placeholder buttons
+- components yang tidak pernah dipakai
+- duplicate logic
+- pages yang crash
+- undefined/null unsafe states
+- responsive issues di dashboard dan public page
+
+Perbaiki semua yang ditemukan.
+
+Prinsip:
+- jangan biarkan tombol utama kosong
+- jangan biarkan form submit palsu
+- jangan biarkan route ada tapi tidak usable
+- jangan biarkan data dummy tampil seolah nyata
+- jangan biarkan fitur yang terlihat aktif padahal tidak jalan
+
+==================================================
+BAGIAN 10 — JADIKAN BENAR-BENAR USABLE
+==================================================
+
+Target hasil akhir:
+aplikasi harus benar-benar usable sebagai SaaS undangan digital.
+
+Checklist usability:
+- auth berjalan
+- dashboard user berjalan
+- invitation CRUD berjalan
+- template selection berjalan
+- custom template builder berjalan
+- custom music berjalan
+- public invitation berjalan
+- RSVP berjalan
+- guest messages berjalan
+- digital gift berjalan
+- gift confirmation berjalan
+- admin payment management berjalan
+- status lunas/belum bayar terlihat jelas
+- plan logic dasar berjalan
+- halaman yang tidak diperlukan sudah hilang
+- tidak ada broken route
+- tidak ada dead UI besar
+
+==================================================
+BAGIAN 11 — UI/UX CLEANUP SETELAH REFACTOR
+==================================================
+
+Setelah penghapusan fitur dan penambahan fitur baru, rapikan UI/UX:
+
+- sidebar dashboard lebih fokus
+- layout admin lebih rapi
+- form builder lebih nyaman
+- payment management table lebih jelas
+- badge status pembayaran elegan
+- custom template builder lebih bersih
+- music settings UI simpel dan jelas
+- responsive untuk mobile, tablet, laptop, desktop
+- tidak terlalu ramai
+- tetap premium dan clean
+
+==================================================
+BAGIAN 12 — DATABASE / DATA MODEL YANG DIPERLUKAN
+==================================================
+
+Jika perlu, tambahkan atau rapikan struktur data untuk mendukung fitur baru seperti:
+
+- payments / manual_payments / subscription_records
+- custom_templates
+- custom_template_sections
+- template_assets
+- invitation_music
+- payment_notes
+- payment_proofs
+
+Pastikan relasi data jelas dan cocok untuk Supabase.
+
+==================================================
+BAGIAN 13 — OUTPUT YANG SAYA MAU
+==================================================
+
+Setelah selesai, tampilkan:
+
+1. daftar fitur yang dihapus
+2. file yang dihapus/diubah
+3. fitur admin payment management yang ditambahkan
+4. flow status lunas/belum bayar
+5. flow custom template builder user
+6. flow custom music
+7. hasil audit script dan apa saja yang diperbaiki
+8. fitur yang sekarang benar-benar aktif
+9. fitur yang masih MVP / placeholder jika ada
+10. kode final
+
+PENTING:
+Jangan hanya menambahkan halaman baru kosong.
+Saya ingin hasil akhir lebih fokus, lebih rapi, dan benar-benar usable.
+
+
+Sekarang audit ulang project dan pastikan fitur berikut benar-benar sudah bersih dihapus:
+- vendor
+- admin vendor
+- analitik
+- perencana nikah
+
+Pastikan juga:
+- tidak ada route tersisa
+- tidak ada menu tersisa
+- tidak ada import tersisa
+- tidak ada mock data tersisa
+- tidak ada referensi database/service tersisa
+- tidak ada komponen yatim
+
+Output:
+- daftar route yang dihapus
+- daftar file yang dibersihkan
+- konfirmasi area dashboard yang sekarang lebih focus
+
+
+Sekarang fokus penuh mengaktifkan admin payment management end-to-end.
+
+Kebutuhan:
+- admin bisa melihat list pembayaran
+- admin bisa filter unpaid/pending/paid/failed/expired
+- admin bisa membuka detail pembayaran
+- admin bisa update status pembayaran
+- user bisa melihat status langganannya
+- status plan premium benar-benar bergantung pada payment status
+- badge/status tampil jelas di dashboard user dan admin
+
+Jangan gunakan dummy status.
+Pastikan data benar-benar persist ke database.
+
+
+Sekarang fokus penuh pada custom template builder user agar benar-benar usable.
+
+Kebutuhan:
+- user bisa buat template baru
+- user bisa edit section
+- user bisa ubah urutan section
+- user bisa show/hide section
+- user bisa simpan template
+- user bisa memilih template custom untuk invitation
+- public invitation benar-benar merender template custom itu
+- jika template custom belum lengkap, gunakan fallback yang aman
+
+Jangan hanya membuat UI builder.
+Pastikan flow simpan, edit, assign, dan render benar-benar aktif.
+
+
+Sekarang fokus penuh untuk mengaktifkan fitur custom music per template/invitation.
+
+Kebutuhan:
+- upload atau set URL musik
+- simpan ke database
+- tampilkan di dashboard settings
+- public invitation bisa memutar musik yang dipilih user
+- music control elegan dan aman
+- handle browser autoplay limitation dengan baik
+
+Pastikan:
+- tidak hanya UI
+- flow upload/select/save/render benar-benar aktif

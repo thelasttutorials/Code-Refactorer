@@ -12,15 +12,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   LayoutDashboard, Heart, Plus, Settings, LogOut, ChevronDown, Shield,
-  Users, Palette, BarChart3, CreditCard, ListChecks, TrendingUp, Music,
-  Store, QrCode,
+  Users, Palette, BarChart3, CreditCard, Music, LayoutTemplate,
 } from "lucide-react";
 
 const userNavItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Undangan Saya", url: "/dashboard/invitations", icon: Heart },
-  { title: "Perencana Nikah", url: "/dashboard/planner", icon: ListChecks },
-  { title: "Analitik", url: "/dashboard/analytics", icon: TrendingUp },
+  { title: "Template Saya", url: "/dashboard/templates", icon: LayoutTemplate },
   { title: "Berlangganan", url: "/dashboard/billing", icon: CreditCard },
 ];
 

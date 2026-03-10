@@ -6,7 +6,7 @@ import { storage } from "./storage";
 import {
   insertUserSchema, insertInvitationSchema, insertRsvpSchema, insertGuestMessageSchema,
   insertDigitalGiftSchema, insertThemeSchema, insertThemeBlockSchema, insertThemeReviewSchema,
-  insertChecklistSchema, insertBudgetItemSchema, insertGuestCheckinSchema, insertMusicTrackSchema,
+  insertGuestCheckinSchema, insertMusicTrackSchema, insertUserTemplateSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import slugify from "slugify";
@@ -168,11 +168,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       ]);
       let theme = null;
       let blocks: any[] = [];
-      if (inv.themeId) {
+      let userTemplate = null;
+      let userTemplateSections: any[] = [];
+      const invAny = inv as any;
+      if (invAny.userTemplateId) {
+        userTemplate = await storage.getUserTemplateById(invAny.userTemplateId);
+        if (userTemplate) userTemplateSections = await storage.getTemplateSections(invAny.userTemplateId);
+      } else if (inv.themeId) {
         theme = await storage.getTheme(inv.themeId);
         if (theme) blocks = await storage.getThemeBlocks(inv.themeId);
       }
-      res.json({ invitation: inv, rsvp, messages, gifts, gallery, theme, blocks });
+      res.json({ invitation: inv, rsvp, messages, gifts, gallery, theme, blocks, userTemplate, userTemplateSections });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }
@@ -637,6 +643,32 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     } catch (err: any) { res.status(500).json({ message: err.message }); }
   });
 
+  // Generic admin update-status (with notes support)
+  app.put("/api/admin/payments/:id/update-status", requireAdmin, async (req, res) => {
+    try {
+      const { status, adminNotes, rejectedReason } = req.body;
+      const payment = await storage.getPaymentById(req.params.id);
+      if (!payment) return res.status(404).json({ message: "Tidak ditemukan" });
+
+      const extra: any = {};
+      if (adminNotes !== undefined) extra.adminNotes = adminNotes;
+      if (rejectedReason !== undefined) extra.rejectedReason = rejectedReason;
+
+      if (status === "PAID" && payment.status !== "PAID") {
+        extra.paidAt = new Date();
+        const now = new Date();
+        const oneYear = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+        await storage.createSubscription({
+          userId: payment.userId, pricingPlanId: payment.pricingPlanId,
+          paymentId: payment.id, startDate: now, endDate: oneYear, status: "active",
+        });
+      }
+
+      const updated = await storage.updatePaymentStatus(payment.id, status, extra);
+      res.json(updated);
+    } catch (err: any) { res.status(500).json({ message: err.message }); }
+  });
+
   // ─── ADMIN BANK ACCOUNTS ──────────────────────────────────────────────────
   app.get("/api/admin/bank-accounts", requireAdmin, async (req, res) => {
     try { res.json(await storage.getAllBankAccounts()); }
@@ -651,101 +683,81 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     catch (err: any) { res.status(500).json({ message: err.message }); }
   });
 
-  // ─── WEDDING CHECKLIST ────────────────────────────────────────────────────
-  app.get("/api/checklist", requireAuth, async (req, res) => {
+  // ─── USER TEMPLATES ───────────────────────────────────────────────────────
+  app.get("/api/user-templates", requireAuth, async (req, res) => {
     try {
       const user = req.user as any;
-      const items = await storage.getChecklistByUser(user.id);
-      res.json(items);
+      res.json(await storage.getUserTemplates(user.id));
     } catch (err: any) { res.status(500).json({ message: err.message }); }
   });
 
-  app.post("/api/checklist", requireAuth, async (req, res) => {
+  app.post("/api/user-templates", requireAuth, async (req, res) => {
     try {
       const user = req.user as any;
-      const parsed = insertChecklistSchema.parse({ ...req.body, userId: user.id });
-      const item = await storage.createChecklistItem(parsed);
-      res.json(item);
+      const data = insertUserTemplateSchema.parse({ ...req.body, userId: user.id });
+      res.json(await storage.createUserTemplate(data));
     } catch (err: any) { res.status(400).json({ message: err.message }); }
   });
 
-  app.post("/api/checklist/bulk", requireAuth, async (req, res) => {
+  app.get("/api/user-templates/:id", requireAuth, async (req, res) => {
     try {
       const user = req.user as any;
-      const items = (req.body as any[]).map(item => ({ ...item, userId: user.id }));
-      const created = await storage.bulkCreateChecklist(items);
-      res.json(created);
-    } catch (err: any) { res.status(400).json({ message: err.message }); }
-  });
-
-  app.put("/api/checklist/:id", requireAuth, async (req, res) => {
-    try {
-      const updated = await storage.updateChecklistItem(req.params.id, req.body);
-      res.json(updated);
+      const tpl = await storage.getUserTemplateById(req.params.id);
+      if (!tpl) return res.status(404).json({ message: "Tidak ditemukan" });
+      if (tpl.userId !== user.id && user.role !== "admin") return res.status(403).json({ message: "Forbidden" });
+      res.json(tpl);
     } catch (err: any) { res.status(500).json({ message: err.message }); }
   });
 
-  app.delete("/api/checklist/:id", requireAuth, async (req, res) => {
+  app.put("/api/user-templates/:id", requireAuth, async (req, res) => {
     try {
-      await storage.deleteChecklistItem(req.params.id);
+      const user = req.user as any;
+      const tpl = await storage.getUserTemplateById(req.params.id);
+      if (!tpl) return res.status(404).json({ message: "Tidak ditemukan" });
+      if (tpl.userId !== user.id && user.role !== "admin") return res.status(403).json({ message: "Forbidden" });
+      res.json(await storage.updateUserTemplate(req.params.id, req.body));
+    } catch (err: any) { res.status(400).json({ message: err.message }); }
+  });
+
+  app.delete("/api/user-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const tpl = await storage.getUserTemplateById(req.params.id);
+      if (!tpl) return res.status(404).json({ message: "Tidak ditemukan" });
+      if (tpl.userId !== user.id && user.role !== "admin") return res.status(403).json({ message: "Forbidden" });
+      await storage.deleteUserTemplate(req.params.id);
       res.json({ success: true });
     } catch (err: any) { res.status(500).json({ message: err.message }); }
   });
 
-  // ─── BUDGET ITEMS ─────────────────────────────────────────────────────────
-  app.get("/api/budget", requireAuth, async (req, res) => {
+  app.get("/api/user-templates/:id/sections", requireAuth, async (req, res) => {
     try {
       const user = req.user as any;
-      const items = await storage.getBudgetByUser(user.id);
-      res.json(items);
+      const tpl = await storage.getUserTemplateById(req.params.id);
+      if (!tpl) return res.status(404).json({ message: "Tidak ditemukan" });
+      if (tpl.userId !== user.id && user.role !== "admin") return res.status(403).json({ message: "Forbidden" });
+      res.json(await storage.getTemplateSections(req.params.id));
     } catch (err: any) { res.status(500).json({ message: err.message }); }
   });
 
-  app.post("/api/budget", requireAuth, async (req, res) => {
+  app.put("/api/user-templates/:id/sections", requireAuth, async (req, res) => {
     try {
       const user = req.user as any;
-      const parsed = insertBudgetItemSchema.parse({ ...req.body, userId: user.id });
-      const item = await storage.createBudgetItem(parsed);
-      res.json(item);
+      const tpl = await storage.getUserTemplateById(req.params.id);
+      if (!tpl) return res.status(404).json({ message: "Tidak ditemukan" });
+      if (tpl.userId !== user.id && user.role !== "admin") return res.status(403).json({ message: "Forbidden" });
+      const { sections } = req.body;
+      res.json(await storage.upsertTemplateSections(req.params.id, sections));
     } catch (err: any) { res.status(400).json({ message: err.message }); }
   });
 
-  app.put("/api/budget/:id", requireAuth, async (req, res) => {
+  // Public access to user template (for rendering public invitation)
+  app.get("/api/public/user-template/:id", async (req, res) => {
     try {
-      const updated = await storage.updateBudgetItem(req.params.id, req.body);
-      res.json(updated);
-    } catch (err: any) { res.status(500).json({ message: err.message }); }
-  });
-
-  app.delete("/api/budget/:id", requireAuth, async (req, res) => {
-    try {
-      await storage.deleteBudgetItem(req.params.id);
-      res.json({ success: true });
-    } catch (err: any) { res.status(500).json({ message: err.message }); }
-  });
-
-  // ─── PUBLIC VENDORS ───────────────────────────────────────────────────────
-  app.get("/api/public/vendor-categories", async (req, res) => {
-    try { res.json(await storage.getAllVendorCategories()); }
-    catch (err: any) { res.status(500).json({ message: err.message }); }
-  });
-
-  app.get("/api/public/vendors", async (req, res) => {
-    try {
-      const { category, search } = req.query;
-      const result = await storage.getAllVendors({
-        categorySlug: category as string,
-        search: search as string,
-      });
-      res.json(result);
-    } catch (err: any) { res.status(500).json({ message: err.message }); }
-  });
-
-  app.get("/api/public/vendors/:slug", async (req, res) => {
-    try {
-      const vendor = await storage.getVendorBySlug(req.params.slug);
-      if (!vendor) return res.status(404).json({ message: "Vendor tidak ditemukan" });
-      res.json(vendor);
+      const tpl = await storage.getUserTemplateById(req.params.id);
+      if (!tpl) return res.status(404).json({ message: "Tidak ditemukan" });
+      const sections = await storage.getTemplateSections(req.params.id);
+      res.json({ ...tpl, sections });
     } catch (err: any) { res.status(500).json({ message: err.message }); }
   });
 
