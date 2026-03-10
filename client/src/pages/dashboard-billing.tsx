@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { CheckCircle2, CreditCard, Clock, XCircle, AlertCircle, Copy, Upload, Star } from "lucide-react";
+import { CheckCircle2, CreditCard, Clock, XCircle, AlertCircle, Copy, Upload, Star, Tag, Users, Share2, X } from "lucide-react";
 
 type Plan = { id: string; name: string; slug: string; price: number; maxInvitations: number; features: string[]; };
 type BankAccount = { id: string; bankName: string; accountName: string; accountNumber: string; };
@@ -36,11 +36,15 @@ export default function DashboardBilling() {
   const [checkoutStep, setCheckoutStep] = useState<"plans" | "payment" | "proof">("plans");
   const [proofUrl, setProofUrl] = useState("");
   const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(null);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountType: string; discountValue: number } | null>(null);
+  const [couponError, setCouponError] = useState("");
 
   const { data: plans = [] } = useQuery<Plan[]>({ queryKey: ["/api/pricing-plans"] });
   const { data: banks = [] } = useQuery<BankAccount[]>({ queryKey: ["/api/bank-accounts"] });
   const { data: payments = [] } = useQuery<Payment[]>({ queryKey: ["/api/payments"] });
   const { data: subscription } = useQuery<Subscription | null>({ queryKey: ["/api/subscription"] });
+  const { data: referral } = useQuery<{ code: string; totalReferrals: number } | null>({ queryKey: ["/api/referral"] });
 
   const createPayment = useMutation({
     mutationFn: (body: object) => apiRequest("POST", "/api/payments", body),
@@ -102,6 +106,28 @@ export default function DashboardBilling() {
     toast({ title: "Disalin!", description: text });
   };
 
+  const validateCoupon = async () => {
+    if (!couponInput.trim()) return;
+    setCouponError("");
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: couponInput.toUpperCase() }),
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCouponError(data.message || "Kupon tidak valid");
+      } else {
+        setAppliedCoupon(data.coupon);
+        toast({ title: "Kupon diterapkan!", description: `Diskon ${data.coupon.discountType === "percentage" ? data.coupon.discountValue + "%" : "Rp " + data.coupon.discountValue.toLocaleString("id-ID")} berhasil diterapkan` });
+      }
+    } catch {
+      setCouponError("Gagal memvalidasi kupon");
+    }
+  };
+
   const currentPayment = payments.find(p => p.id === pendingPaymentId) || pendingPayment;
 
   return (
@@ -134,6 +160,47 @@ export default function DashboardBilling() {
 
         {checkoutStep === "plans" && (
           <>
+            {/* Coupon Code Section */}
+            <Card className="mb-6">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Tag className="w-4 h-4" /> Kode Kupon
+                </CardTitle>
+                <CardDescription>Masukkan kode kupon untuk mendapatkan diskon</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {appliedCoupon ? (
+                  <div className="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200">
+                    <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <div className="flex-1">
+                      <p className="font-medium text-green-800 dark:text-green-400">Kupon <strong>{appliedCoupon.code}</strong> diterapkan!</p>
+                      <p className="text-sm text-green-700 dark:text-green-500">
+                        Diskon {appliedCoupon.discountType === "percentage"
+                          ? `${appliedCoupon.discountValue}%`
+                          : `Rp ${appliedCoupon.discountValue.toLocaleString("id-ID")}`}
+                      </p>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={() => { setAppliedCoupon(null); setCouponInput(""); }} data-testid="button-remove-coupon">
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Masukkan kode kupon..."
+                      value={couponInput}
+                      onChange={e => { setCouponInput(e.target.value.toUpperCase()); setCouponError(""); }}
+                      onKeyDown={e => e.key === "Enter" && validateCoupon()}
+                      data-testid="input-coupon-code"
+                      className="uppercase"
+                    />
+                    <Button onClick={validateCoupon} data-testid="button-apply-coupon" variant="outline">Terapkan</Button>
+                  </div>
+                )}
+                {couponError && <p className="text-sm text-destructive mt-2">{couponError}</p>}
+              </CardContent>
+            </Card>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
               {plans.map((plan, i) => (
                 <Card key={plan.id} className={`relative ${i === 1 ? "border-primary shadow-lg" : ""}`} data-testid={`card-plan-${plan.slug}`}>
@@ -321,6 +388,44 @@ export default function DashboardBilling() {
             </div>
           )}
         </div>
+
+        {/* Referral Code Section */}
+        <Card className="mt-8">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Users className="w-4 h-4" /> Kode Referral Kamu
+            </CardTitle>
+            <CardDescription>Bagikan kode referralmu dan ajak teman bergabung ke WedSaaS</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {referral ? (
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 bg-muted rounded-lg p-3 font-mono text-lg font-bold tracking-widest text-center" data-testid="text-referral-code">
+                    {referral.code}
+                  </div>
+                  <Button variant="outline" size="icon" onClick={() => copyToClipboard(referral.code)} data-testid="button-copy-referral">
+                    <Copy className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`Daftar WedSaaS dengan kode referralku ${referral.code} dan dapatkan kemudahan membuat undangan digital! 🎉`)}`, "_blank")}
+                    data-testid="button-share-referral-whatsapp"
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground text-center">
+                  Total Referral: <strong>{referral.totalReferrals || 0} orang</strong>
+                </p>
+                <p className="text-xs text-muted-foreground">Bagikan kode referralmu dan bantu teman-temanmu membuat undangan digital yang indah!</p>
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-sm">Memuat kode referral...</p>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </DashboardLayout>
   );

@@ -20,8 +20,6 @@ import { Wand2, Copy, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface AiCopyAssistantProps {
-  open: boolean;
-  onClose: () => void;
   brideName?: string;
   groomName?: string;
   onInsert: (field: string, text: string) => void;
@@ -122,14 +120,13 @@ const TEMPLATES = {
   }
 };
 
-export default function AiCopyAssistant({
-  open,
-  onClose,
+export function AICopyAssistant({
   brideName = "Mempelai Wanita",
   groomName = "Mempelai Pria",
   onInsert,
 }: AiCopyAssistantProps) {
   const { toast } = useToast();
+  const [open, setOpen] = useState(false);
   const [tone, setTone] = useState<Tone>("Formal");
   const [language, setLanguage] = useState<Language>("Bahasa Indonesia");
   const [length, setLength] = useState<Length>("Sedang");
@@ -198,7 +195,19 @@ export default function AiCopyAssistant({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setOpen(true)}
+        data-testid="button-ai-copy-assistant"
+        className="gap-2 text-xs"
+      >
+        <Wand2 className="h-3.5 w-3.5" />
+        AI Copy Assistant
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>AI Copy Assistant</DialogTitle>
@@ -304,5 +313,6 @@ export default function AiCopyAssistant({
         </div>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

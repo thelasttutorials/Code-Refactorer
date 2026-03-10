@@ -64,7 +64,7 @@ export default function GuestCheckinPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/invitations", invitationId, "checkins"] });
       toast({ 
         title: "Check-in Berhasil!", 
-        description: `Selamat datang, ${data.guest?.name || "Tamu"}` 
+        description: `Selamat datang, ${(data as any).name || "Tamu"}` 
       });
       setSearch("");
     },

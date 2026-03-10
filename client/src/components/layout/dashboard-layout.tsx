@@ -14,15 +14,17 @@ import {
 import {
   LayoutDashboard, Heart, Plus, Settings, LogOut, ChevronDown, Shield,
   Users, Palette, BarChart3, CreditCard, Music, LayoutTemplate, Library,
-  Tag, Sun, Moon,
+  Tag, Sun, Moon, UserCheck, Globe,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const userNavItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Undangan Saya", url: "/dashboard/invitations", icon: Heart },
+  { title: "Tamu", url: "/dashboard/guests", icon: Users },
   { title: "Media Library", url: "/dashboard/media", icon: Library },
   { title: "Template Saya", url: "/dashboard/templates", icon: LayoutTemplate },
+  { title: "Domain", url: "/dashboard/domain", icon: Globe },
   { title: "Berlangganan", url: "/dashboard/billing", icon: CreditCard },
 ];
 
@@ -34,6 +36,7 @@ const adminNavItems = [
   { title: "Pembayaran", url: "/admin/payments", icon: CreditCard },
   { title: "Kupon", url: "/admin/coupons", icon: Tag },
   { title: "Referral", url: "/admin/referrals", icon: Users },
+  { title: "Domain", url: "/admin/domains", icon: Globe },
   { title: "Musik", url: "/admin/music", icon: Music },
   { title: "CMS Landing", url: "/admin/cms", icon: LayoutDashboard },
   { title: "Pengaturan", url: "/admin/settings", icon: Settings },
@@ -154,6 +157,22 @@ export function DashboardLayout({ children, isAdmin = false }: { children: React
     "--sidebar-width-icon": "3.5rem",
   };
 
+  const [isDark, setIsDark] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("darkMode") === "true";
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+    localStorage.setItem("darkMode", String(isDark));
+  }, [isDark]);
+
   return (
     <SidebarProvider style={style as React.CSSProperties}>
       <div className="flex h-screen w-full bg-background">
@@ -162,6 +181,22 @@ export function DashboardLayout({ children, isAdmin = false }: { children: React
           <header className="flex items-center gap-2 px-4 h-12 border-b border-border flex-shrink-0 bg-background">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
             <div className="flex-1" />
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => setIsDark(d => !d)}
+                    data-testid="button-dark-mode-toggle"
+                  >
+                    {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{isDark ? "Mode Terang" : "Mode Gelap"}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </header>
           <main className="flex-1 overflow-auto">
             {children}

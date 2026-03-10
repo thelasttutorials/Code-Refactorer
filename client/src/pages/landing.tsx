@@ -215,6 +215,19 @@ export default function Landing() {
     queryFn: () => fetch("/api/public/themes").then(r => r.json()),
   });
 
+  const { data: siteSettings } = useQuery<Record<string, string>>({
+    queryKey: ["/api/settings"],
+    queryFn: () => fetch("/api/settings").then(r => r.ok ? r.json() : {}),
+  });
+
+  const cmsSettings = siteSettings ?? undefined;
+  const cmsHero = getCmsValue(cmsSettings, "cms_hero", null);
+  const cmsFeatures = getCmsValue(cmsSettings, "cms_features", null);
+  const cmsTestimonials = getCmsValue(cmsSettings, "cms_testimonials", null);
+  const cmsFaq = getCmsValue(cmsSettings, "cms_faq", null);
+  const cmsStats = getCmsValue(cmsSettings, "cms_stats", null);
+  const cmsVisible = getCmsValue(cmsSettings, "cms_visible_sections", null);
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -237,12 +250,10 @@ export default function Landing() {
               </Badge>
             </motion.div>
             <motion.h1 variants={fadeIn} className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground mb-6 leading-tight">
-              Undangan Pernikahan{" "}
-              <span className="text-primary">Digital</span>{" "}
-              yang Elegan & Modern
+              {cmsHero?.title || <>Undangan Pernikahan{" "}<span className="text-primary">Digital</span>{" "}yang Elegan & Modern</>}
             </motion.h1>
             <motion.p variants={fadeIn} className="text-lg sm:text-xl text-muted-foreground mb-10 max-w-2xl">
-              Buat undangan pernikahan digital yang memukau dalam hitungan menit. Desain premium, RSVP online, galeri foto, dan banyak lagi.
+              {cmsHero?.subtitle || "Buat undangan pernikahan digital yang memukau dalam hitungan menit. Desain premium, RSVP online, galeri foto, dan banyak lagi."}
             </motion.p>
             <motion.div variants={fadeIn} className="flex flex-wrap gap-3">
               <Link href="/register">

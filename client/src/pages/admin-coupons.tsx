@@ -127,7 +127,7 @@ export default function AdminCoupons() {
       code: coupon.code,
       discountType: coupon.discountType as any,
       discountValue: coupon.discountValue,
-      maxUsage: coupon.maxUsage ?? null,
+      maxUsage: (coupon.maxUsage ?? undefined) as any,
       expiresAt: coupon.expiresAt ? new Date(coupon.expiresAt).toISOString().split("T")[0] as any : null,
       isActive: coupon.isActive ?? true,
       appliesTo: coupon.appliesTo ?? "all",

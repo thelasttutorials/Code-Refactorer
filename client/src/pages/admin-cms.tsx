@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { 
   Star, Settings, MessageSquare, HelpCircle, 
   CheckSquare, Eye, Plus, Trash2, Save, 
-  Layout, Users, ListNumbers, BarChart 
+  Layout, Users, List, BarChart 
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
